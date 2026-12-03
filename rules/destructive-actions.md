@@ -16,7 +16,6 @@ This includes but is not limited to:
 - Deleting files, folders, or branches (local or remote)
 - Overwriting files (including TODO lists, config files, any existing content)
 - Git operations that lose commits (reset, force push, etc.)
-- Pushing to remote repositories
 - Merging PRs
 - Discarding git changes
 - Any data loss or replacement
