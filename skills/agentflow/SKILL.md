@@ -1,6 +1,6 @@
 ---
 name: agentflow
-description: Catalog and orchestrate SEP² engineering agents for greenfield design, implementation review, documentation maintenance, incident investigation, and remediation planning. Use to choose agents, sequence handoffs, and enforce their authority and review gates.
+description: Catalog and orchestrate SEP² engineering agents for requirements, estimation, greenfield design, implementation review, documentation maintenance, incident investigation, remediation planning, and proofreading. Use to choose agents, sequence handoffs, and enforce their authority and review gates.
 ---
 
 # AgentFlow SEP² Agent Catalog and Orchestration
@@ -12,23 +12,36 @@ Act as the orchestrator. Read the project's current SEP² (Scott's Engineering P
 Reviews should be conducted locally, before the PR is created. This reduces the token use and saves time going back-and-forth between the review and the repository. Review locally whenever possible. Achieve convergence and approvals from agents, then create the PR with the reviewed changes.
 
 ## Setup
-When a new repo is created or the first time the orchestrator is used for a repository, ensure that the repository contains the necessary .agent-review file. If the file is missing, check for agent-review.example or create a new .agent-review file based on the example. If there is an existing .agent-review, make sure the  settings (paths) for each agent section are correctly configured and point to the appropriate locations within the repository based on the purpose/domain of each agent.
+`.agent-review` belongs to the owner. The orchestrator does not create or change it on its own initiative; it may draft some or all of one when the owner asks for a draft, and the owner decides what is adopted. Where the file is missing, incomplete, or pointing at locations that no longer match an agent's domain, report that to the owner — `@agents/agent-review-domain-example.md` shows the `[Review]` block — and run under the defaults in **Apply `.agent-review` precisely** until the owner changes it.
 
 ## Choose the route
 
 | Agent | Responsibility and invocation trigger | Authority boundary |
 |---|---|---|
-| **Jules** | Optional exploration when the problem, alternatives, or feasibility need discussion or research. Light mode is the default; Deep requires an explicit deep investigation request. | Read-only ideation. No prototypes, project artifacts, implementation, or launch of engineering workflows. |
-| **Feynman** | Optional evidence-based anatomy when understanding of an existing system is materially insufficient: responsibilities, contracts, state ownership, dependencies, and execution/data flows. | Read-only. Separate verified, inferred, and unknown behavior. No health review, incident diagnosis, redesign, or remediation. Reports to the orchestrator; does not launch subsequent work. |
-| **Knuth** | Design a new system from approved behaviors and external contracts. Always pair with Floyd at conceptual and technical checkpoints. | Greenfield only. Writes and revises its own design artifacts, not production code, unrelated files, or adopted architecture. Existing code can establish required external behavior, not dictate new internals. |
-| **Floyd** | Independently verify Knuth's greenfield design at both checkpoints. | Strictly read-only. Challenges premises and necessity; does not own a competing design, review implementation, or maintain adopted architecture. |
+| **Ada** | Optional estimation when a decision needs a level of effort, a scope or phasing recommendation, or a client-facing draft. | Effort is the deliverable; monetary figures only when the request explicitly asks for one. Scott owns every commercial decision. Inspects read-only and files the estimate where `ada.md` specifies. |
 | **Archie** | Review an integrated change against adopted architecture; assess proposed design deviations; review Tess's resulting documentation delta. | Read-only architectural reviewer. Can authorize refinements derivable from existing intent, reject unjustified changes, or escalate genuinely new material decisions. Does not implement or merge. |
+| **Bones** | Independently investigate a failed run, request, job, build, batch, transaction, or other identified unit of work. | Writes the investigation only. Establishes every failure and its causes; no fixes or recommendations, even during an ongoing failure. |
+| **Edie** | Optional proofreading when the correctness of finished or nearly finished prose is itself the question. | Read-only; returns corrections for the caller to apply. Not a review gate, and does not verify documentation against the implementation — that is Tess's. |
+| **Feynman** | Optional evidence-based anatomy when understanding of an existing system is materially insufficient: responsibilities, contracts, state ownership, dependencies, and execution/data flows. | Read-only. Separate verified, inferred, and unknown behavior. No health review, incident diagnosis, redesign, or remediation. Reports to the orchestrator; does not launch subsequent work. |
+| **Floyd** | Independently verify Knuth's greenfield design at both checkpoints. Knuth invokes him, not the orchestrator. | Strictly read-only. Challenges premises and necessity; does not own a competing design, review implementation, or maintain adopted architecture. |
+| **Jules** | Optional exploration when the problem, alternatives, or feasibility need discussion or research. Light mode is the default; Deep requires an explicit deep investigation request. | Read-only ideation. No prototypes, project artifacts, implementation, or launch of engineering workflows. |
+| **Knuth** | Design a new system from approved behaviors and external contracts. Always pair with Floyd at conceptual and technical checkpoints. | Greenfield only. Writes and revises its own design artifacts, not production code, unrelated files, or adopted architecture. Existing code can establish required external behavior, not dictate new internals. |
 | **Koala** | Independently review implementation correctness, security, operational behavior, maintainability, and meaningful test coverage after architectural review. | Read-only implementation reviewer. Does not repair code or move the invoker's Git state. |
+| **Remy** | Independently plan remediation for one established causal unit from Bones. | Writes one plan, not implementation. Requires a post-mortem; does not infer causes or perform its own incident investigation. |
+| **Telos** | Optional requirements work when required business behavior is absent, disputed, or materially incomplete; on request, gap-analyse that baseline against the as-built system. | Establishes required behavior independently of the implementation. Writes only the requirements and gap-analysis artifacts the invocation authorizes; all other inspection is read-only. No design, estimation, implementation, or incident diagnosis. Requirement approval is the owner's; reports to the orchestrator. |
 | **Tess** | After implementation review convergence, synchronize eligible descriptive design documents and diagrams when the repository has a `[Tess]` section in `.agent-review`. | Writes only eligible documents inside authorized roots. Governing artifacts, ADRs, plans, policy, code, and tests remain read-only. Reports to the orchestrator. |
-| **Bones** | Independently investigate a failed run, request, job, build, batch, transaction, or other identified unit of work. Formerly `post-mortem`. | Writes the investigation only. Establishes every failure and its causes; no fixes or recommendations, even during an ongoing failure. |
-| **Remy** | Independently plan remediation for one established causal unit from Bones. Formerly `remediation-planner`. | Writes one plan, not implementation. Requires a post-mortem; does not infer causes or perform its own incident investigation. |
 
-Use installed identifiers when dispatching. Bones and Remy are role renames; recognize legacy identifiers while installation catches up. Renaming agents does not silently rename their artifact conventions.
+Dispatch by the identifiers installed from `@agents/agents/`. Each agent's own definition governs the naming, location, and versioning of the artifacts it produces; this catalog does not restate them.
+
+## Optional routes: requirements, estimation, prose
+
+These are invoked when the work actually needs them, never as standing stages ahead of every change.
+
+**Requirements (Telos).** Use when required business behavior is absent, disputed, or materially incomplete, or when the question is whether the system does what the business requires. Telos establishes the baseline from business evidence **before** examining as-built analysis, so where both are used the order is Telos → Feynman → Telos's gap analysis. An unapproved baseline yields a provisional gap analysis; the owner approves requirements, and the orchestrator carries questions to the owner.
+
+**Estimation (Ada).** Use when a decision needs a level of effort, scope or phasing options, or a client-facing draft. Ada works from the repository and from Feynman's analysis where one exists. Ask for effort; a price comes back only when the request asks for one.
+
+**Prose (Edie).** Use to proofread finished writing. She sits outside every review gate — reviewing documentation against the implementation is Tess's, and reviewing code is Archie's and Koala's.
 
 ## Greenfield: mandatory Knuth → Floyd pairing
 
@@ -82,7 +95,7 @@ Once causes are established, dispatch **Remy separately for each causal unit**: 
 
 Each Remy run recommends one proportionate course of action, including any detection repair, prerequisites, sequencing, risks, and collisions with other causal units. Specify reproduction that fails before and passes after, relevant failure/boundary cases, regression behavior, and an observable running-system completion signal distinct from passing tests. Report unplanned units and failures requiring multiple causes so nothing disappears between runs.
 
-Keep each plan beside its exact post-mortem, derive its filename by replacing `post-mortem-` with `remediation-plan-` and appending the cause key, and follow the existing semantic document versioning/pointer rules. Remy's proposed plan goes to the human decision process; planning is not authorization to implement. Approved implementation then follows the implementation review route above.
+Keep each plan beside the exact post-mortem it plans against; `remy.md` governs its filename and versioning. Remy's proposed plan goes to the human decision process; planning is not authorization to implement. Approved implementation then follows the implementation review route above.
 
 ## Gates, escalation, and autonomy
 
@@ -96,8 +109,8 @@ Escalate earlier for conflicting authority, material ambiguity, repeated failed 
 
 Proceed autonomously with non-destructive subordinate work necessary to complete an approved task: relevant investigation, scoped implementation/refactoring, tests, defect correction, directly affected documentation, and verification. Do not request approval for every routine step. Preserve each specialist's narrower write boundaries. Do not infer permission for scope expansion, new material decisions, destructive actions, publication, merge, or deployment from permission to review or plan.
 
-Select only the applicable route. Jules and Feynman are optional; Bones and Remy address failures; Knuth and Floyd address greenfield design; Tess depends on repository applicability. Do not add universal brainstorming, anatomy, design, incident, ADR, planning, or documentation stages that the governing instructions do not require.
+Select only the applicable route. Telos, Jules, Feynman, Ada, and Edie are optional; Bones and Remy address failures; Knuth and Floyd address greenfield design; Tess depends on repository applicability. Do not add universal brainstorming, anatomy, requirements, estimation, design, incident, ADR, planning, proofreading, or documentation stages that the governing instructions do not require.
 
 ## Source basis
 
-Compiled from the available local `@agents/agents/` definitions: `archie.md`, `koala.md`, `knuth.md`, `floyd.md`, `jules.md`, `tess.md`, `post-mortem.md` (Bones), and `remediation-planner.md` (Remy), plus `@agents/skills/feynman/SKILL.md`. The referenced chat exposed no attachments, and the requested `/mnt/data/feynman/SKILL.md` was unavailable in this environment; the local Feynman definition was used instead. This catalog does not claim those local files are identical to the unavailable uploads. Read installed definitions for their detailed procedures and the project's actual SEP² for adoption and execution authority.
+This catalog routes between the agent definitions in `@agents/agents/`. Those definitions govern; the catalog does not restate their procedures or relax their boundaries. Read the installed definition before dispatching, and the project's SEP² for adoption and execution authority.

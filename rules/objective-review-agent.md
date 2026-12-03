@@ -4,11 +4,17 @@ trigger: always_on
 
 # objective-review-agent
 
-Every PR gets a review from **both** the `koala` and the `archie`, and every PR that reaches convergence then gets a `tess` pass before merge (see below). Request both automatically, without stopping to ask permission or for a go-ahead.
+Objective review is for code changes. Choose the reviewers by what the PR changes:
 
-This is unconditional. It does not depend on whether Copilot reviewed the PR, and the objective reviewers are not a Copilot fallback — they run alongside it. The `copilot-reviews` skill and the `copilot-review-loop` workflow govern the Copilot loop only; neither relaxes this rule.
+| The PR changes | Reviewers |
+| --- | --- |
+| Code that could affect the approved architecture or diverge from it: components, boundaries, contracts, state ownership, data flow, schema design, or conformance to an adopted ADR | `archie`, then `koala` |
+| Code that stays inside the approved architecture | `koala` only |
+| No code: content, documentation, configuration, data or seed values, version bumps | None |
 
-The two reviewers answer different questions. The `koala` attempts to falsify the correctness, security, and testing of the changed code. The `archie` verifies the change against the repository's architectural rules, design documents, ADRs, and established patterns. Neither substitutes for the other.
+When in doubt whether a code change could affect the architecture, include `archie`. Request the applicable reviews automatically, without stopping to ask permission or for a go-ahead. Copilot does not change this: the objective reviewers are not a Copilot fallback, and the `copilot-reviews` skill and the `copilot-review-loop` workflow govern the Copilot loop only.
+
+The two reviewers answer different questions. `koala` attempts to falsify the correctness, security, and testing of the changed code. `archie` verifies the change against the approved architecture: the repository's architectural rules, design documents, ADRs, and established patterns. When both apply, neither substitutes for the other.
 
 ## Acting on the results
 
@@ -27,7 +33,7 @@ When you defer, open the GitHub issue before moving on. A deferral that leaves n
 
 ## After convergence: Tess, then Archie on her changes
 
-Convergence is not the end of the PR. Once both reviewers sign off, **invoke `tess`** on the implementation branch, before merge. She reconciles the descriptive documentation — decomposition documents, implementation-artifacts documents and diagrams — with the adopted ADRs and the accepted implementation, inside her own editable roots. She edits; she never commits. The orchestrator stages and commits her changes into the same PR, so the documentation lands with the implementation it describes.
+Convergence is not the end of a PR that changed code. Once the applicable reviewers sign off, **invoke `tess`** on the implementation branch, before merge, in every repository where she applies. `tess.md` states the applicability gate; where a repository does not meet it, skip this section and go to merge readiness. She reconciles the descriptive documentation — decomposition documents, implementation-artifacts documents and diagrams — with the adopted ADRs and the accepted implementation, inside her own editable roots. She edits; she never commits. The orchestrator stages and commits her changes into the same PR, so the documentation lands with the implementation it describes.
 
 Do not invoke her on review passes, during remediation, or after merge. Running her mid-loop documents a design that is still moving.
 
@@ -48,11 +54,11 @@ The point of the step is that ADRs prescribe the design, the code implements it,
 
 ## Convergence
 
-After addressing the findings, request both reviews again. Repeat until each reviewer signs off:
+After addressing the findings, request the applicable reviews again. Repeat until each applicable reviewer signs off:
 
 - `koala` — a `RECOMMENDATION` of **Approve** or **Approve with suggestions**, with every remaining finding either fixed or tracked in an issue. Both are sign-off: deferring a `defer-ok` finding is authorized above, and a deferred finding is exactly what produces "Approve with suggestions", so treating only "Approve" as sign-off would make the loop non-terminating in its own designed common case.
 - `archie` — a disposition of **PASS** or **PASS WITH NON-BLOCKING FINDINGS**, with every remaining finding either fixed or tracked in an issue.
 
-Require a verdict from both on every PR. A review that produces no verdict has not finished, and the loop does not terminate on it.
+Require a verdict from each applicable reviewer. A review that produces no verdict has not finished, and the loop does not terminate on it.
 
-Then run the Tess step above. A PR is not ready to report until her status is `NO CHANGE`, or `UPDATED` with Archie's sign-off on her changes and those changes committed.
+Then run the Tess step above where she applies, and a PR is not ready to report until her status is `NO CHANGE`, or `UPDATED` with Archie's sign-off on her changes and those changes committed. Where she does not apply, convergence on the applicable reviewers is the last gate.
