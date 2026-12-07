@@ -16,25 +16,19 @@ Reviews should be conducted locally, before the PR is created. This reduces the 
 
 ## Opt-in project workflow
 
-Use the project-local workflow only for an explicit user invocation of
-`/agentflow start <scope>` or `/agentflow resume <work-item-id>`. Continue
-using the catalog routes below for ordinary AgentFlow requests. Treat the
-arguments as work scope or an item identifier, subject to existing authority.
+Use the project-local workflow only for an explicit user invocation of `/agentflow start <scope>` or `/agentflow resume <work-item-id>`. Continue using the catalog routes below for ordinary AgentFlow requests. Treat the arguments as work scope or an item identifier, subject to existing authority.
 
 Invocation arguments: $ARGUMENTS
 
-For an explicit workflow run, read [project state](references/STATE.md) and
-[workflow](references/WORKFLOW.md). Verify activation for this checkout before
-writing workflow state. Reuse the applicable routes and review budgets below.
-Use [recovery](references/RECOVERY.md) for failures and
-[observability](references/OBSERVABILITY.md) for audit records.
+For an explicit workflow run, read [project state](references/STATE.md) and [workflow](references/WORKFLOW.md). Verify activation for this checkout before writing workflow state. Reuse the applicable routes and review budgets below. Use [recovery](references/RECOVERY.md) for failures and [observability](references/OBSERVABILITY.md) for audit records.
 
-Record review evidence and hand eligible work to the project-local integration
-queue. Report the item and PR, then end the engineering run. The owner can
-invoke `/aegis status` or `/aegis next` separately. Aegis
-owns queue sequencing and integrated validation. Delegated merge authority
-requires explicit project authorization for the exact repository and base
-branch. See the workflow for merge gates.
+Record the governing architecture revision, each item's scope, acceptance criteria, dependencies, and the shared contracts or files it may affect before dispatching anything. Escalate a missing approval, conflicting instructions, or a material architectural decision outside the approved baseline before the affected work proceeds.
+
+Reserve an engineering slot before creating a branch or worktree and before starting a worker. Two items may run concurrently per repository and target branch, each in its own branch and worktree; a third waits, as does an item whose dependency is not yet `integrated` or whose write scope intersects a reserved item's. Delegate implementation, testing, and remediation to Codee, one item per assignment. STATE.md holds the reservation limits and the lock discipline.
+
+**Parallel dispatch requires the governing project instructions to carry the workstream branch convention for this repository.** The one-Claude-branch convention otherwise permits a single agent branch, and that convention governs until the project's own instructions state the exception. Where it is absent, run one item at a time and report the gate to the owner.
+
+Record review evidence and hand eligible work to the project-local integration queue. Report the item and PR, then end the engineering run. The owner can invoke `/aegis status` or `/aegis next` separately. Aegis owns branch and PR tracking, queue sequencing, and integrated validation. Delegated merge authority requires explicit project authorization for the exact repository and base branch; where it is missing or unverifiable, Aegis blocks and reports the failed gate. See the workflow for merge gates.
 
 ## Choose the route
 
