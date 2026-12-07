@@ -15,6 +15,9 @@ This file indexes all rules, skills, and workflows defined in `.agents/`.
 
 These principles define how decisions are made. They apply to every repository unless explicitly overridden by a more specific project `CLAUDE.md`.
 
+Follow explicit requirements and apply the rest of these principles with engineering judgment. Consider which principles apply to the task and what they would achieve. When departing from applicable guidance, explain the concrete tradeoff that justifies the decision. When principles conflict, follow the stated order of precedence.
+
+If you encounter a material shortfall in an existing system and addressing it falls outside the current task, record it as technical debt in the appropriate repository. Link to an existing GitHub issue if one covers it. Otherwise, open an issue describing the shortfall and its impact.
 Higher-precedence principles always override lower-precedence principles.
 
 **These principles outrank the rules indexed below them.** Where anything in this preamble conflicts with a file in `rules/`, the preamble governs and the rule is wrong. The rules elaborate these principles into enforceable specifics; they do not amend them. A rule that is a true duplicate of a section here — same scope, adding nothing — should be deleted rather than maintained in parallel. See ADR-003 for how this file and the generated index compose.
@@ -100,6 +103,23 @@ The goal is to ship a well-designed system, validate it against reality, and ref
 -   For new projects, establish clear, consistent patterns and apply them uniformly.
 -   Favor composition over inheritance, explicitness over magic, clarity over cleverness, and cohesive functions with minimal side effects.
 -   Code quality should improve within the scope of the task, never by expanding the scope of the task.
+
+### The Twelve-Factor App
+
+Use the twelve factors to guide the design, deployment, and operation of applications that run as services. Apply each factor where it serves the system’s intent and fits its runtime and operational constraints. Consult the [original Twelve-Factor App methodology](https://12factor.net/) for rationale and examples and the [Heroku Dev Center](https://devcenter.heroku.com/articles/architecting-apps) for Heroku-specific guidance.
+
+1. **Codebase.** Track one codebase per application in version control and use it for all deployments.
+2. **Dependencies.** Declare dependencies explicitly and isolate them from packages installed on the host.
+3. **Config.** Supply deployment-specific settings through environment variables.
+4. **Backing services.** Connect to databases, queues, and other services through configuration so instances can be swapped without code changes.
+5. **Build, release, run.** Build an artifact, combine it with deployment configuration to create a release, and run that release as a separate stage.
+6. **Processes.** Run stateless processes and keep durable or shared state in backing services.
+7. **Port binding.** Have the application expose its network service by listening on a port.
+8. **Concurrency.** Scale horizontally by adding instances of the process type that needs more capacity.
+9. **Disposability.** Start quickly, shut down gracefully, and tolerate abrupt termination.
+10. **Dev/prod parity.** Minimize differences between development, staging, and production, including their backing services.
+11. **Logs.** Emit logs as a stream of events and let the execution environment collect and route them.
+12. **Admin processes.** Run maintenance tasks as one-off processes using the same release, configuration, and environment as the application.
 
 ## 7. Verification
 
@@ -568,6 +588,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [design-standards](rules/design-standards.md)
 - [destructive-actions](rules/destructive-actions.md)
 - [documentation](rules/documentation.md)
+- [explanations](rules/explanations.md)
 - [garbage-collection](rules/garbage-collection.md)
 - [git-workflow](rules/git-workflow.md)
 - [go-coding-style](rules/go-coding-style.md)
@@ -588,6 +609,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [questions](rules/questions.md)
 - [remove-the-obsolete](rules/remove-the-obsolete.md)
 - [repo-versioning](rules/repo-versioning.md)
+- [single-focus-fix](rules/single-focus-fix.md)
 - [solve-for-intent](rules/solve-for-intent.md)
 - [speak-clearly](rules/speak-clearly.md)
 - [start-with-the-docs](rules/start-with-the-docs.md)
@@ -602,7 +624,8 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [ada](skills/ada/SKILL.md) — Estimate software delivery effort and recommend scope, phasing, and pricing.
 - [add-rule](skills/add-rule/SKILL.md) — Add a new global agent rule through the sync-agents workflow — scaffold with `sync-agents add rule`, write the rule body, fan it out to…
 - [adr-authoring](skills/adr-authoring/SKILL.md)
-- [agentflow](skills/agentflow/SKILL.md) — Catalog and orchestrate SEP² engineering agents for greenfield design, implementation review, documentation maintenance, incident…
+- [aegis](skills/aegis/SKILL.md) — Inspect the integration queue for a configured project or explicitly ask Aegis to process one candidate.
+- [agentflow](skills/agentflow/SKILL.md) — Catalog and orchestrate SEP² engineering agents for requirements, estimation, greenfield design, implementation review, documentation…
 - [analyze](skills/analyze/SKILL.md)
 - [api-endpoint-testing](skills/api-endpoint-testing/SKILL.md)
 - [archie](skills/archie/SKILL.md) — Review a change for architectural conformance against the adopted design and task intent.
@@ -617,6 +640,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [deploy-script](skills/deploy-script/SKILL.md)
 - [destructive-operations](skills/destructive-operations/SKILL.md)
 - [document](skills/document/SKILL.md)
+- [edie](skills/edie/SKILL.md) — Proofread existing prose and report precise corrections while preserving the author's voice and claims.
 - [feynman](skills/feynman/SKILL.md) — Evidence-based as-built software anatomy and decomposition. Use to understand how an existing system actually works by inspecting source,…
 - [filesystem-soa-module](skills/filesystem-soa-module/SKILL.md)
 - [find-skills](skills/find-skills/SKILL.md) — Helps users discover and install agent skills when they ask questions like "how do I do X", "find a skill for X", "is there a skill that…
@@ -639,6 +663,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [session-state-handoff](skills/session-state-handoff/SKILL.md)
 - [soa-module](skills/soa-module/SKILL.md)
 - [stripe-best-practices](skills/stripe-best-practices/SKILL.md)
+- [telos](skills/telos/SKILL.md) — Elicit, analyze, and specify business requirements, and identify gaps between intended and implemented system behavior.
 - [tess](skills/tess/SKILL.md) — Synchronize diagrams and descriptive design documentation with the adopted architecture and the integrated change.
 
 ## Workflows
@@ -658,13 +683,18 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 ## Agents
 
 - [ada](agents/ada.md) — Estimate software delivery effort and recommend scope, phasing, and pricing. Use for implementation and testing estimates, MVP tradeoffs,…
+- [aegis](agents/aegis.md) — Run an explicitly requested integration pass for a configured project and report the queue item’s disposition.
 - [archie](agents/archie.md) — Independently review architectural conformance of software changes against the adopted design and task intent; protect design authority,…
 - [bones](agents/bones.md) — Performs forensics (a post-mortem) on a unit of work. Investigate one unit of work that went wrong — a run, request, job, build, batch,…
+- [codee](agents/codee.md) — Implement, test, and remediate one authorized AgentFlow work item in its assigned Git worktree against approved architecture and acceptance…
+- [edie](agents/edie.md) — Proofread existing prose, including resumés, cover letters, emails, articles, and documentation. Report precise corrections while…
+- [feynman](agents/feynman.md) — Evidence-based anatomy of existing software systems. Establishes responsibilities, boundaries, contracts, state ownership, dependencies,…
 - [floyd](agents/floyd.md) — Dedicated verifier of Knuth's greenfield architecture designs. Independently tests Knuth's justification against SEP² (Scott's Engineering…
 - [jules](agents/jules.md) — Read-only engineering ideation and research agent. Use for deep brainstorming, exploring alternatives, challenging assumptions, and…
 - [knuth](agents/knuth.md) — Greenfield systems architect. Designs new systems from behavioral requirements and external contracts under SEP² (Scott's Engineering…
 - [koala](agents/koala.md) — Independent, evidence-driven code inspector for local changes or GitHub PRs. Reviews material security, correctness, tests,…
 - [remy](agents/remy.md) — Turn ONE established causal unit — a cause and every failure it produced — into a proposed plan of corrective action — what to…
+- [telos](agents/telos.md) — Business requirements elicitation, specification, and gap analysis. Establishes intended business behavior independently of existing…
 - [tess](agents/tess.md) — Maintain diagrams and other descriptive design documentation within explicitly authorized documentation folders during local or GitHub…
 
 ## State
