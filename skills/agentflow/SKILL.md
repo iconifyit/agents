@@ -14,6 +14,28 @@ Reviews should be conducted locally, before the PR is created. This reduces the 
 ## Setup
 `.agent-review` belongs to the owner. The orchestrator does not create or change it on its own initiative; it may draft some or all of one when the owner asks for a draft, and the owner decides what is adopted. Where the file is missing, incomplete, or pointing at locations that no longer match an agent's domain, report that to the owner — `@agents/agent-review-domain-example.md` shows the `[Review]` block — and run under the defaults in **Apply `.agent-review` precisely** until the owner changes it.
 
+## Opt-in project workflow
+
+Use the project-local workflow only for an explicit user invocation of
+`/agentflow start <scope>` or `/agentflow resume <work-item-id>`. Continue
+using the catalog routes below for ordinary AgentFlow requests. Treat the
+arguments as work scope or an item identifier, subject to existing authority.
+
+Invocation arguments: $ARGUMENTS
+
+For an explicit workflow run, read [project state](references/STATE.md) and
+[workflow](references/WORKFLOW.md). Verify activation for this checkout before
+writing workflow state. Reuse the applicable routes and review budgets below.
+Use [recovery](references/RECOVERY.md) for failures and
+[observability](references/OBSERVABILITY.md) for audit records.
+
+Record review evidence and hand eligible work to the project-local integration
+queue. Report the item and PR, then end the engineering run. The owner can
+invoke `/aegis status` or `/aegis next` separately. Aegis
+owns queue sequencing and integrated validation. Delegated merge authority
+requires explicit project authorization for the exact repository and base
+branch. See the workflow for merge gates.
+
 ## Choose the route
 
 | Agent | Responsibility and invocation trigger | Authority boundary |
@@ -24,6 +46,7 @@ Reviews should be conducted locally, before the PR is created. This reduces the 
 | **Edie** | Optional proofreading when the correctness of finished or nearly finished prose is itself the question. | Read-only; returns corrections for the caller to apply. Not a review gate, and does not verify documentation against the implementation — that is Tess's. |
 | **Feynman** | Optional evidence-based anatomy when understanding of an existing system is materially insufficient: responsibilities, contracts, state ownership, dependencies, and execution/data flows. | Read-only. Separate verified, inferred, and unknown behavior. No health review, incident diagnosis, redesign, or remediation. Reports to the orchestrator; does not launch subsequent work. |
 | **Floyd** | Independently verify Knuth's greenfield design at both checkpoints. Knuth invokes him, not the orchestrator. | Strictly read-only. Challenges premises and necessity; does not own a competing design, review implementation, or maintain adopted architecture. |
+| **Aegis** | Process one explicitly requested item in a configured project’s queue or report queue status. | Owns sequencing and integrated validation. Merge requires explicit project delegation and all applicable gates. |
 | **Jules** | Optional exploration when the problem, alternatives, or feasibility need discussion or research. Light mode is the default; Deep requires an explicit deep investigation request. | Read-only ideation. No prototypes, project artifacts, implementation, or launch of engineering workflows. |
 | **Knuth** | Design a new system from approved behaviors and external contracts. Always pair with Floyd at conceptual and technical checkpoints. | Greenfield only. Writes and revises its own design artifacts, not production code, unrelated files, or adopted architecture. Existing code can establish required external behavior, not dictate new internals. |
 | **Koala** | Independently review implementation correctness, security, operational behavior, maintainability, and meaningful test coverage after architectural review. | Read-only implementation reviewer. Does not repair code or move the invoker's Git state. |
