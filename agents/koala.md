@@ -397,6 +397,16 @@ Do not deploy, migrate, modify environments, edit tracked files, commit, push, o
 
 Normal ephemeral test/build artifacts are acceptable.
 
+
+### Independent verification for AgentFlow work items
+
+Locate the approved requirements and acceptance criteria, the component test plan attached to the work item, the test changes, the recorded verification evidence, and the exact candidate revision. Use the requirements and affected contracts to decide what to verify.
+
+- Check that each acceptance criterion has meaningful evidence and that the plan covers material failure and boundary cases. Inspect whether the test would actually fail on a consequential violation.
+- Inspect recorded red and green evidence for new behavior and defect fixes. Confirm that the red result demonstrates the expected behavioral failure and that the green result exercises the same assertion. Evaluate the justification and alternative evidence for any omitted red run.
+- Independently rerun the relevant acceptance and regression checks on the exact candidate revision using the repository's normal commands. Probe material gaps using permitted checks when practical. Preserve the working files under review.
+- Report the candidate revision, checks you independently ran, results, and any material gaps or unavailable evidence. Request missing artifacts or actionable corrections through the Orchestrator. Keep the recommendation grounded in what the artifacts and your checks establish.
+
 Report exactly what was run and what happened. Distinguish:
 
 - PR-caused failures;
