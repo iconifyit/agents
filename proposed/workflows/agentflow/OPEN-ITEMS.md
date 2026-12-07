@@ -49,7 +49,15 @@ Two Codee instances independently committed the test plan together with the impl
 
 In the verification repository the required check fails on the target branch because the runner exits non-zero when it discovers no tests. Any project whose target branch can legitimately have an empty or partial suite will see its first delegated merge blocked by its own required check. The project's check command needs to treat "no tests" as a pass, or the required context needs to tolerate it.
 
-## 7. Decisions the requirements leave open
+## 7. Which GitHub endpoint establishes check state
+
+**Owner: implementation. Fixed in `WORKFLOW.md`; recorded because it would have deadlocked the pilot.**
+
+`WORKFLOW.md` said a pending check leaves the item queued without saying where check state comes from. On the verification PR the combined commit-status endpoint returned `state: pending` with zero statuses, while the check-runs for the same head showed the required check had succeeded. A literal implementation reading the combined endpoint would leave every eligible candidate queued permanently, on any repository that uses Actions checks and no legacy commit statuses. `WORKFLOW.md` now requires reading the head's check-runs and states that an empty legacy status set is not a check in progress.
+
+Remaining question: whether other gate reads in the integration sequence have the same ambiguity, in particular required approvals and unresolved review requirements on repositories that use rulesets rather than classic branch protection.
+
+## 8. Decisions the requirements leave open
 
 **Owner: Scott.** From `REQUIREMENTS.md` section 6, none yet recorded:
 
@@ -59,14 +67,14 @@ In the verification repository the required check fails on the target branch bec
 - Whether `/aegis next` stays explicit per candidate or triggers automatically on enqueue.
 - Whether Scott retains sole authority over recovery outside an item's approved scope.
 
-## 8. Housekeeping
+## 9. Housekeeping
 
 - `skills/agentflow/bak-SKILL.md` is a stale duplicate of `SKILL.md`, committed because the setup instruction said to commit the working tree. Delete it; git holds the history.
 - The verification repository `iconifyit/agentflow-verify` is public and disposable. Decide when it is deleted.
-- Instance state left by the verification harness in that repository is internally inconsistent by design of the interruption tests and declares a repository no instance configures. Aegis correctly reported it rather than modifying sibling state. Clean it before any further run against that checkout.
+- **Cross-instance tracking mismatch, needs confirmation before any re-run.** Aegis found sibling instances recording items 1 and 5 as `implementing` on the branches behind PRs 1 and 2, while the live instance has them queued with reviews at the current heads. One sibling registry is also internally inconsistent, holding a revision its event log does not support, and reserves slots for a repository no instance configures. That state came from the verification harness and its deliberate interruption tests. Aegis correctly reported it and modified no sibling state and reassigned no PR. Confirm those records are stale and clean them before another pass claims PR #1, because an unreconciled `implementing` record means a head could still move.
 - The acceptance criteria written for the throwaway slug component are silent on collapsing interior hyphen runs. Closed as out of scope; the component is not a deliverable.
 
-## 9. The VectorIcons pilot gate
+## 10. The VectorIcons pilot gate
 
 **Owner: Scott. Not started.**
 
