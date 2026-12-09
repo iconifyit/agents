@@ -36,9 +36,9 @@ Two Codee instances independently committed the test plan together with the impl
 
 ## 6. A required check must pass on a baseline with no tests
 
-**Owner: implementation, per project.**
+**Closed. Not a workflow concern; recorded as a rejected alternative in ADR-004 0.0.3.**
 
-In the verification repository the required check fails on the target branch because the runner exits non-zero when it discovers no tests. Any project whose target branch can legitimately have an empty or partial suite will see its first delegated merge blocked by its own required check. The project's check command needs to treat "no tests" as a pass, or the required context needs to tolerate it.
+A test runner that finds no tests reports failure accurately, and a repository in that state fails its own required check. The condition arose only in `iconifyit/agentflow-verify`, a disposable scaffold, and it is a one-time setup state: once a test exists on the target branch it cannot recur. The response belongs to repository setup — a template repository that already meets the minimum, a required check relaxed for the duration of setup, or committing the first test to the target branch. A configuration key that exempts the check was rejected because it would outlive the condition and leave a standing exemption from the repository's own verification gate.
 
 ## 7. Which GitHub endpoint establishes check state
 
