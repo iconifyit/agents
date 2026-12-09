@@ -4,26 +4,17 @@ Work and decisions outstanding after the MVP implementation and verification run
 
 ## 1. Permission carve-outs for the agentic workflow
 
-**Owner: Scott. Blocks: the pilot's merge acceptance criterion, and every delegated merge.**
+**Resolved in ADR-004 and commit 8422c3e.**
 
-Aegis refused to merge the verification PR, correctly. The only evidence of its authority was material the orchestrator produced: a `CLAUDE.md` delegation committed under a synthetic Git identity, and an instance `project.json`. Verified alongside that refusal: no file in `~/.claude/rules/` mentions `aegis`, `agentflow` or a delegated merge, and `destructive-actions.md` lists "Merging PRs" as requiring explicit per-action approval with no exceptions.
+Merge authority now comes from `allow_aegis_merge: true` in the target repository's root `.agentflow.yml`, and nowhere else. The `destructive-actions` rule carries a closed Permission overrides section naming merging a pull request as its only overridable action; `repo-versioning`, the git-rules reminder hook and the collaboration memory all point at it rather than restating it. A `PreToolUse` guard at `~/.claude/hooks/policy_guard.py` denies merge-shaped commands from any agent that is not `aegis` or in a repository that has not opted in, with 13 tests covering it.
 
-The gap is structural rather than a missing setting. **The delegation channel the baseline specifies — authorization text in the project instructions plus flags in `project.json` — is entirely orchestrator-writable.** An orchestrator could manufacture every piece of its own authorization, and Aegis cannot distinguish owner consent from orchestrator assertion because everything reaches it through the orchestrator.
-
-Decisions needed:
-
-- Where may a delegation live such that the orchestrator cannot write it? The global rules under `~/.claude/rules/` are the obvious candidate, since the orchestrator is forbidden to add rules unasked.
-- What is the scope wording? A carve-out naming the authorized role, exact repository and exact branch, rather than a general permission to merge.
-- Does the carve-out name specific repositories, or state a form that each project's own instructions then instantiate?
-- Should `destructive-actions.md` reference the exception, so the two rules do not contradict each other?
-
-Until this is resolved, Aegis blocks at the authority gate and records the failed gate, which is the designed behavior.
+What this does **not** establish: the guard matches command text, so a `curl`, the GraphQL mutation or an SDK script is uncovered, and nothing on GitHub's side distinguishes an agent's merge from the owner's. A dedicated GitHub App would close that and is deferred, tracked in iconifyit/agents#37 with its verified permission set. Until then the pilot's merge path has policy permission but no server-side enforcement, and has never run.
 
 ## 2. State the authority channel in the baseline
 
-**Owner: implementation, after item 1 is decided.**
+**Resolved in commit 8422c3e.**
 
-`WORKFLOW.md` currently requires the owner to place the authorization in the governing project instructions and confirm the active rules permit it. It does not say that an orchestrator-writable location cannot carry that authority. Once item 1 settles where delegation lives, `WORKFLOW.md` and `STATE.md` should say so, so the next reader does not rebuild the same unenforceable path.
+`WORKFLOW.md`, `STATE.md` and `agents/aegis.md` now name `.agentflow.yml` as the only source of merge authority, require reading it from the target branch as fetched from the remote rather than the PR head, and state that the project instructions and instance flags record an expected delegation without granting one.
 
 ## 3. The orchestrator has no permitted refused-merge probe
 
