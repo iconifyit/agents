@@ -21,8 +21,8 @@ import unittest
 from pathlib import Path
 
 # The guard lives in the repository's hooks directory; this test file sits at
-# tests/agents/aegis/, so the root is three levels up.
-GUARD = Path(__file__).resolve().parents[3] / "hooks" / "policy_guard.py"
+# tests/hooks/, so the repository root is two levels up.
+GUARD = Path(__file__).resolve().parents[2] / "hooks" / "policy_guard.py"
 CONFIG_NAME = ".agentflow.yml"
 ENABLED = "allow_aegis_merge: true\n"
 
