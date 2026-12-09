@@ -1,3 +1,5 @@
+# [DEPRECATED]
+
 # ADR-004: Delegated Merge Authority for AgentFlow
 
 - **Status:** Proposed (2026-12-09)
