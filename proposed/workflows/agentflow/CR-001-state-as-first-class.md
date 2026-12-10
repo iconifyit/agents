@@ -15,66 +15,83 @@ What is missing is not storage. It is obligation. Every agent *may* append to th
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'system-ui, sans-serif','primaryColor':'#e3cff3','primaryBorderColor':'#730FC3','primaryTextColor':'#293845','lineColor':'#788896','clusterBkg':'#ffffff','clusterBorder':'#788896','edgeLabelBackground':'#ffffff'}}}%%
 flowchart LR
-  subgraph LC[Work-item lifecycle]
+  backlog[/"Eligible items<br/>item-1 ... item-N"/]:::house
+  orch[Orchestrator]:::house
+  slot{Engineering slot<br/>free? max 2}:::house
+  wait([Waits: no slot, unmet dependency,<br/>or write-scope conflict]):::house
+
+  backlog --> orch --> slot
+  slot -. no .-> wait
+
+  subgraph WA["Workstream A — own branch + worktree"]
     direction LR
-    new([New]):::house
-    planned[Planned]:::house
-    deps{Dependencies<br/>integrated?}:::house
-    reserved[Reserved]:::house
-    implementing[Implementing]:::house
-    reviewing[Reviewing]:::house
-    queued[Queued]:::house
+    codeeA[Codee A]:::house
+    revA[Archie / Koala / Tess]:::house
+    a1[Reserved]:::house --> a2[Implementing]:::house --> a3[Reviewing]:::house --> a4[Queued]:::house
+    codeeA ==> a2
+    revA ==> a3
+    a3 -. findings .-> a2
+  end
+
+  subgraph WB["Workstream B — own branch + worktree"]
+    direction LR
+    codeeB[Codee B]:::house
+    revB[Archie / Koala / Tess]:::house
+    b1[Reserved]:::house --> b2[Implementing]:::house --> b3[Reviewing]:::house --> b4[Queued]:::house
+    codeeB ==> b2
+    revB ==> b3
+    b3 -. findings .-> b2
+  end
+
+  slot -->|slot 1| a1
+  slot -->|slot 2| b1
+
+  queue[("Shared queue<br/>queued registry entries")]:::house
+  a4 --> queue
+  b4 --> queue
+
+  subgraph IN["Integration — one claim per target, serialized"]
+    direction LR
+    aegis[Aegis]:::house
+    claim{Integration claim<br/>free? max 1}:::house
     integrating[Integrating]:::house
     auth{Authority<br/>verified?}:::house
     merged[Merged]:::house
     integrated([Integrated]):::house
     blocked([Blocked / Paused]):::house
 
-    orch[Orchestrator]:::house
-    codee[Codee]:::house
-    rev[Archie / Koala / Tess]:::house
-    aegis[Aegis]:::house
-
-    new --> planned --> deps
-    deps -->|yes| reserved --> implementing --> reviewing --> queued
-    queued --> integrating --> auth
+    claim -->|claimed| integrating --> auth
     auth -->|yes| merged --> integrated
-    deps -. wait .-> blocked
-    reviewing -. findings .-> implementing
-    integrating -. conflict or regression .-> implementing
     auth -. failed gate .-> blocked
     merged -. post-merge check failed .-> blocked
-
-    orch ==> planned
-    codee ==> implementing
-    rev ==> reviewing
     aegis ==> integrating
   end
 
+  queue --> claim
+
   subgraph ST["Shared state: git common dir / agentflow-workflow/"]
-    direction LR
+    direction TB
     events[("events.jsonl<br/>append-only log, the truth")]:::house
     items[("work-items.json<br/>projected current state")]:::house
-    proj[("project.json<br/>config and authorization")]:::house
-    targets[("targets/key.json<br/>slots and integration claim")]:::house
-    lock[("lock/<br/>one transition only")]:::house
+    targets[("targets/key.json<br/>2 slots + 1 claim")]:::house
     events ==>|project| items
   end
 
   orch -. append .-> events
-  codee -. append .-> events
-  rev -. append .-> events
+  codeeA -. append .-> events
+  codeeB -. append .-> events
+  revA -. append .-> events
+  revB -. append .-> events
   aegis -. append .-> events
-  orch <-.-> lock
-  aegis <-.-> lock
-  orch <-.-> targets
-  aegis <-.-> targets
-  proj -. governs .-> auth
 
   classDef house fill:#e3cff3,stroke:#730FC3,stroke-width:2px,color:#293845;
 ```
 
-Solid edges are ownership of a stage. Dotted edges into `events.jsonl` are the appends this change request makes mandatory; today only the Orchestrator and Aegis write anything at all.
+The structure the diagram makes visible is that engineering is parallel and integration is not. Two workstreams run concurrently, each in its own branch and worktree with its own Codee and its own review pass, and they converge on one shared queue. From there a single integration claim serializes everything: one Aegis pass per repository and target branch, one candidate per pass.
+
+The backlog is `item-1 ... item-N` and the waiting state is reached whenever there is no free slot, an unmet dependency, or a write-scope conflict, so the picture generalizes past the two lanes drawn. It generalizes in items, not in lanes: `REQUIREMENTS.md` R3 caps concurrency at two and says never to launch a third active engineering item, and `STATE.md:64` enforces that as at most two reservations per repository and target. Items three through N wait for a slot rather than opening a third lane.
+
+Both limits are enforced by one record. `targets/<key>.json` holds the two slots and the single claim, which is why the state layer is not bookkeeping around the workflow — it is the concurrency control the workflow runs on. Solid edges are ownership of a stage. Dotted edges into `events.jsonl` are the appends this change request makes mandatory; today only the Orchestrator and Aegis write anything at all, and with two live workstreams that means two Codees and two review passes leave no trace of their own.
 
 ## Gaps
 
