@@ -16,8 +16,7 @@ This includes but is not limited to:
 - Deleting files, folders, or branches (local or remote)
 - Overwriting files (including TODO lists, config files, any existing content)
 - Git operations that lose commits (reset, force push, etc.)
-- Pushing to remote repositories
-- Merging PRs
+- Merging PRs (see Permission overrides below)
 - Discarding git changes
 - Any data loss or replacement
 
@@ -29,7 +28,29 @@ This includes but is not limited to:
 5. Get explicit, per-action approval. Intent-level approval ("clean these up") is not approval for a specific destructive action.
 6. Only then proceed, working least-destructive → most-destructive: create/copy first, verify the new thing exists and is correct, commit/push the safe changes, and take the irreversible step last. Limit the blast area as much as possible.
 
-**NO DESTRUCTIVE ACTIONS WITHOUT EXPLICIT PERMISSION - NO EXCEPTIONS.**
+**NO DESTRUCTIVE ACTIONS WITHOUT EXPLICIT PERMISSION.** The only exceptions are the actions listed under Permission overrides below, which carry their own gates. Everything else on this page requires per-action approval, every time.
+
+## Permission overrides
+
+Most destructive actions are never delegable and need per-action approval every time.
+
+A few may be authorized in advance by the owner for a named agent, repository and target branch. **The overridable set is exactly the list below**, and nothing becomes overridable by resembling something that is.
+
+| Action | Override permitted |
+| --- | --- |
+| Merging a pull request | Yes, under the conditions below |
+
+### Conditions on every override
+
+- The override applies only in the exact scope named: that agent, that repository, that target branch.
+- **Agents may not grant, extend, or transfer an override, including to themselves.**
+- An override comes from the repository root's `.agentflow.yml`, where it exists. No file, no override.
+- An agent does not create or modify that file. An agent that believes a grant belongs there says so and stops.
+- Where the authorization exists but the platform does not enforce the scope, block and report the failed gate.
+
+### Merging a pull request
+
+Only the human owner may merge pull requests unless the owner has explicitly delegated merge authority to a designated agent for the specific repository and target branch. Agents may not grant, extend, or transfer merge authority, including to themselves. In the absence of explicit authorization, human-only merging remains mandatory.
 
 ## Hard-to-reverse operations require a verified dry-run first
 
