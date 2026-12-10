@@ -68,15 +68,15 @@ The solid path is the transition protocol: append the event, then replace each r
 | Codee | Observation only | No | Owns no state transition. Its handoff is the Orchestrator's input, not a registry write. It can write files, but capability is not authority. |
 | Archie, Koala, Tess | Observation only, conditional | No | They run on every PR outside AgentFlow under `objective-review-agent`. An unconditional obligation would break those runs. |
 
-Two facts about the reviewers constrain this and are worth stating because they are easy to get wrong. Archie and Koala are declared `tools: Read, Grep, Glob, Bash` — no `Write`, no `Edit` — so a `Bash` call is the only mechanism available to them, which is also the only mechanism this design permits (§10.2). Tess is declared with `Edit` and `Write`, so capability is not what constrains her; §10.2's prohibition on using those tools against the log is, and it binds every writer equally. And WORKFLOW.md:16 has the reviewers read the candidate from an isolated extraction of its revision, which need not be a git checkout, so none of them can resolve the log path themselves.
+Two facts about the reviewers constrain this and are worth stating because they are easy to get wrong. Archie and Koala are declared `tools: Read, Grep, Glob, Bash` — no `Write`, no `Edit` — so invoking the append wrapper from `Bash` is the only mechanism available to them, which is also the only mechanism this design permits (§10.2). Tess is declared with `Edit` and `Write`, so capability is not what constrains her; §10.2's prohibition on using those tools against the log is, and it binds every writer equally. And WORKFLOW.md:16 has the reviewers read the candidate from an isolated extraction of its revision, which need not be a git checkout, so none of them can resolve the log path themselves.
 
 Therefore: **the Orchestrator supplies the absolute `events.jsonl` path and the full identity set in every dispatch.** A dispatched agent appends to the path it was given, or, when it was given none, appends nothing and behaves exactly as it does today. This makes the obligation conditional without making it unverifiable — the Orchestrator knows whether it supplied the context, so it knows whether a missing event is a miss or a non-AgentFlow run.
 
-Three agents emitting a first-hand account each, plus two emitting transitions, is what the owner's "each agent" requires. No agent writes an event on another agent's behalf under that agent's name.
+Every role writes about itself — four worker and reviewer roles emitting first-hand accounts, across as many concurrent instances as the two engineering slots allow, plus two roles emitting transitions. That is what the owner's "each agent" requires. No agent writes an event on another agent's behalf under that agent's name.
 
 ## 4. Decision — `events.jsonl` is authoritative for registry state
 
-`work-items.json` is a projection of the log. The registry is rebuilt by folding transition events that write the registry, in `registry_revision` order, taking the last post-image per item. The fold is idempotent, so a rebuild is safe to re-run and safe to interrupt.
+`work-items.json` is a projection of the log. The registry is rebuilt by folding transition events that write the registry, in `registry_revision` order, taking the last post-image per item and deriving the file's three top-level fields as §9.2 specifies. The fold is idempotent, so a rebuild is safe to re-run and safe to interrupt.
 
 This inverts OBSERVABILITY.md:13 and it is the one decision here that changes an adopted statement rather than adding to it.
 
@@ -115,11 +115,32 @@ The sequence: instance A crashes mid-transition, after writing the reservation t
 
 STATE.md:76 does not close this. It requires the owner to confirm the prior writer inactive and reconcile its last operation **before permitting another integration pass** — integration only. Nothing gates a sibling engineering reservation against an unreconciled crash, so the window is open.
 
-**The roll-forward of a shared record is a compare-and-set, not a write.** The transition event records the shared record's revision as it was read, the roll-forward applies the post-image only while the live revision still matches, and a mismatch means a sibling has written since — which is a reconciliation for the owner under STATE.md:75, not something to resolve by overwriting.
+**The roll-forward of a shared record is a compare-and-set, not a write.** The transition event records the shared record's revision as it was read, and the roll-forward applies the post-image only while the live revision still matches.
+
+**A mismatch blocks that record's roll-forward and nothing else.** The registry is written by one instance only, so its roll-forward is never contended and proceeds regardless. Scoping the failure to the record keeps the common case automatic: A writes its reservation, crashes, B legitimately reserves the other slot, A restarts. A's contribution is already present in the shared record, B's addition is correct, and the right action is to leave the shared record alone and roll A's registry forward. Escalating the whole repair there would park a recoverable item on the owner for a condition the design anticipates.
+
+What goes to the owner under STATE.md:75 is narrower: a mismatch where the shared record does **not** contain this transition's own contribution, because then it is genuinely unclear whether the contribution was lost or deliberately removed.
 
 **Both clone-wide records are in scope, not just the targets file.** `integration-pause.json` carries the identical hazard: STATE.md:3 makes it a cross-instance record and STATE.md:54 lets any instance write it, and §4.1's roll-forward explicitly reaches a pause record. Run the same sequence against it and the direction of the damage is worse — A dies after appending `pause.cleared`, B writes a live target pause, A restarts and blind-writes its post-image, **erasing B's pause**. Integration resumes while the owner intended it stopped, and STATE.md:44 makes a coordinated pause the mechanism for revoking merge delegation mid-merge. So the compare-and-set applies to every clone-wide record the roll-forward can reach.
 
-**A pause record's lifecycle includes deletion, so "the revision still matches" needs three cases, not one.** §9.3 has a pause record removed when cleared, and an absent record has no revision to compare. The roll-forward therefore distinguishes: *absent where the post-image expects absence* — already applied, do nothing; *absent where the post-image expects a record* — a sibling has cleared it, which is a reconciliation for the owner, not something to recreate; *present with a revision other than the one the event recorded* — a sibling has written, likewise a reconciliation. Only a revision that still matches is rolled forward.
+**A pause record's lifecycle includes deletion, so "the revision still matches" needs three cases, not one.** §9.3 has a pause record removed when cleared, and an absent record has no revision to compare:
+
+- *Absent where the post-image expects absence* — already applied; do nothing.
+- *Present with a revision other than the one the event recorded* — a sibling has written since; reconcile, do not overwrite.
+- *Absent where the post-image expects a record* — resolved by which error is safe, not by diagnosing the cause. See below.
+
+**The third case cannot be diagnosed, so it is decided by which direction of error is safe.** An absent record carries no revision, so two causes are indistinguishable: a sibling removed the record, or this transition's own write never landed. The second is the likelier one after a crash between the append and the replace, and naming either as *the* cause would hand the owner a diagnosis the evidence does not support. The rule therefore turns on the invariant the record protects:
+
+| Record | Invariant | Absent where a record was expected |
+| --- | --- | --- |
+| `integration-pause.json` | A safety **stop**. Its absence permits progress somebody stopped. | **Apply the post-image.** |
+| `targets/<key>.json` reservations and claim | A **cap** — at most two reservations, at most one claim. Adding a row can breach it. | **Reconcile.** Never apply. |
+
+An instance pause is not in this table because it is not a shared record: STATE.md:32 keeps it in the registry, which one instance writes, so it rolls forward with the registry and never reaches the three-case rule.
+
+The two point opposite ways because the errors are not symmetric. Re-creating a pause that was in fact cleared costs an owner one clearing action; failing to create one that was intended leaves a target open to integration, and WORKFLOW.md:36 makes the target pause the mechanism that stops integration after a post-merge failure. Conversely, re-adding a reservation row that a sibling legitimately removed can put three items in flight against R3's limit of two, which no later step detects. **So a pause fails safe by applying and a lease fails safe by reconciling**, and the roll-forward encodes that rather than guessing which agent did what.
+
+This changes the stated cause, not the safety outcome, in the pause case: the crash there belongs to an integration pass, and STATE.md:76 already requires owner confirmation before another integration pass is permitted — the same gate that, as §4.2 notes, does not extend to engineering reservations.
 
 This requires a `revision` on `targets/<key>.json` and on `integration-pause.json`, which STATE.md:62 and :54 do not currently define. That is a change to the record, and it is the smallest one available: optimistic concurrency on a revision number is the mechanism the registry already uses, so this reuses the established pattern rather than introducing a second one. The alternative — carrying a full pre-image of the shared record in every transition event and comparing it field by field — costs more and detects the same condition less precisely.
 
@@ -135,6 +156,7 @@ What is dropped is the lock on **observation** appends only. Four or more agents
 | --- | --- | --- |
 | Registry projection | Total, gapless, per instance | `registry_revision` on registry transitions |
 | Coordination records | Serialized writes | The lock; read the record, not the log |
+| "Which two worktrees are active" | None | Each instance's own registry. The targets record holds the owning instance (STATE.md:62), not the worktree (STATE.md:50), so this is a read of each sibling registry rather than of one projection |
 | Observations | Deterministic replay only | File position, or `(timestamp, event_id)` for a merged view |
 | Across instances | None | Cross-instance coordination goes through the lock and the targets file, never through log order |
 
@@ -146,7 +168,7 @@ Lock-free appending has two prerequisites CR-001 does not mention, and both are 
 
 ## 6. Decision — enforce at the writer and at the reader, and gate on one thing only
 
-CR-001 change 6 proposes refusing to advance an item whose required events are absent, and asks the owner to accept the stall that creates. A gate with no defined way out is a defect under SEP² §4, which classes a design that permits stranded work as something to fix before implementation rather than a tradeoff to approve. So the enforcement is split three ways, each with a stated recovery, and the blocking gate is narrowed to the one place where the missing record is itself the evidence the workflow requires.
+CR-001 change 6 proposes refusing to advance an item whose required events are absent, and asks the owner to accept the stall that creates. The narrowing below rests on necessity: one gate is enough to make R7 checkable, so further blocking gates would be unearned. The §4 argument establishes something narrower than a verdict on the idea — CR-001's rule as written had no defined recovery, which is why it is not adopted in that form. So the enforcement is split three ways, each with a stated recovery, and the blocking gate is narrowed to the one place where the missing record is itself the evidence the workflow requires.
 
 **1. Append-time self-validation, at the writer.** Before appending, the writer checks its record against its vocabulary row: known event, every envelope field present, every required field non-null, `registry_revision` exactly prior plus one, `workflow_id` matching the directory. A failure aborts the transition, because STATE.md:74 already requires a successful audit write before the next operation. *New failure mode:* a writer defect stalls its own item. It is deterministic, local to the writer, and surfaces at the point of the bug rather than three stages later. *Recovery:* fix the writer. The registry has not moved, and the rejecting writer **releases the lock before failing**, so tier 1's claim to be local to the writer holds rather than converting a bad record into a held lock. STATE.md:72 and :76 already govern release; this states which path takes it.
 
@@ -160,23 +182,33 @@ CR-001 change 6 proposes refusing to advance an item whose required events are a
 
 **What this gate does not check, and where that is checked instead.** Whether the Orchestrator judged a delta correctly is not decidable here: the deciding authority is the agent writing the record, so the gate verifies the form's completeness, not the judgment's correctness. A misjudged delta is well-formed at this gate by construction and is caught downstream, where the adopted rules already put it — WORKFLOW.md:33 has Aegis re-verify the final reviewed scope and unresolved review requirements against GitHub before integrating, and WORKFLOW.md:18 keeps GitHub's required approvals and checks as a merge gate. The third form's safety rests on attribution plus those later gates, not on `item.queued` second-guessing a judgment it cannot evaluate.
 
+**The required-reviewer set the gate quantifies over**, since "each required reviewer" is otherwise undefined and the gate cannot be implemented without it. From R5, R6 and WORKFLOW.md:18: Archie and Koala are always required, in that order. Tess is required only when `.agent-review` contains a case-insensitive `[Tess]` section. Archie's delta recheck is required only when Tess updated documentation. A reviewer that is not required for an item does not appear in the accounting, and `omitted_stages` records why — which is the other half of what WORKFLOW.md:18 asks to be recorded.
+
+**Tess's disposition is not a review disposition, and the contract must not pretend otherwise.** Archie and Koala return a conformance or correctness verdict on a revision. Tess returns one of `NO CHANGE`, `UPDATED`, `DISCREPANCY` or `BLOCKED` — a statement about documentation, not about the candidate. So `review.completed`'s `disposition` is drawn from the role's own vocabulary rather than one shared set, and `reviewed_sha` for Tess is the revision she examined. `DISCREPANCY` and `BLOCKED` are not coverage and cannot satisfy the gate; WORKFLOW.md:18 requires them resolved before admission, so they route to `item.blocked` rather than into a `coverage_basis`.
+
 **Why the third form exists, and why it is not the fabrication this section forbids.** WORKFLOW.md:18 sends only "unrelated or substantive" changes back to the responsible reviewers. A related, non-substantive delta — a rebase onto a moved base, a lint fixup before queueing — is therefore covered by the Orchestrator's own judgment and by no reviewer disposition at all. A gate that demanded a reviewer disposition for it would be unsatisfiable on a path the adopted workflow sanctions, which is B1's failure mode in a smaller form. Recording the Orchestrator's own decision is its own first-hand record under trigger 2; asserting a disposition on another agent's behalf is what §3 prohibits, and the discriminated form keeps the two apart instead of letting prose blur them.
 
 **The gate tests coverage, not SHA equality, and the distinction is load-bearing.** R7 requires recording "why any later delta remains covered," which is coverage by justification. WORKFLOW.md:18 is more specific: Tess commits after Archie and Koala converge, and **only Archie** rechecks her delta. On any item where Tess runs, Koala's `reviewed_sha` therefore cannot equal the final head. A gate demanding SHA equality would refuse `item.queued` on that path, send the recovery route to re-dispatch Koala over a documentation commit, consume the review budget in RECOVERY.md:8, and block on exhaustion — stranding the compliant path, which is the outcome this section opens by disqualifying.
 
 *Recovery, bounded and defined:* where a required reviewer has neither form of coverage, the Orchestrator appends `obligation.missed` naming the agent and the absent event, and re-dispatches that reviewer within the review budget in RECOVERY.md:8. On exhaustion that path terminates where RECOVERY.md:8 and R13 send it — block and escalate to a named owner with the smallest decision needed — so it ends in an owner decision rather than a loop. What the Orchestrator must never do is write a `review.completed` under the reviewer's name, because a fabricated first-hand record is worse than a missing one.
 
-**3. Read-time validation, at every reader.** No daemon validates this log; rejection can only happen when something reads it. The projection and every gate read therefore validate as they go, and an unknown `event`, an unknown `class`, a missing envelope field, a `registry_revision` gap, or a `workflow_id` mismatch stops the reader and flags the instance for reconciliation under STATE.md:75. **A reader never silently skips a record it cannot interpret.** Skipping an unreadable transition produces a registry that looks valid and is wrong, which is the one outcome this component exists to prevent.
+**3. Read-time validation, at every reader.** No daemon validates this log; rejection can only happen when something reads it. The projection and every gate read therefore validate as they go, and an unknown `event`, an unrecognized `schema_version`, a missing envelope field, a `registry_revision` gap, or a `workflow_id` mismatch stops the reader and flags the instance for reconciliation under STATE.md:75. **A reader never silently skips a record it cannot interpret.** Skipping an unreadable transition produces a registry that looks valid and is wrong, which is the one outcome this component exists to prevent.
 
-**The single exception is a torn final line**, which STATE.md:75 already permits a reader to tolerate, because a crash during an append leaves one. It is the final line only: an unparseable line with well-formed lines after it is corruption, not a torn append, and the registry-ahead check in §4 is what separates the two.
+**There is no exception, including for a torn final line.** STATE.md:75 puts a partial line and invalid JSON in the same class as a missing transition: each "requires reconciliation before any new merge," and a corrupt line goes to explicit owner repair. A crash during the wrapper's single write can leave a torn final line, so the condition is reachable — but the baseline's response to it is reconciliation, not tolerance, and contract 3 tests that. What §4's registry-ahead check adds is the ability to say *which* reconciliation applies: a torn final line with the registry already behind is a roll-forward, while a torn line with the registry ahead is the owner-repair case.
 
-**What is deliberately not enforced.** An absent `work.started` or `work.progress` blocks nothing. The dispatcher records `obligation.missed` and the item proceeds. Blocking real work on a missing audit line buys no safety, and the pilot needs the miss *rate* as evidence — a blocking gate would suppress the runs that produce that evidence.
+**An unrecognized `schema_version` stops the reader for the same reason an unknown `event` does.** Every writer on this deployment runs from one release on one machine (§10.3), so a mixed-version log is not a rolling-upgrade condition to tolerate but a sign that something is wrong. A vocabulary or schema change is therefore a coordinated change across the writers and the readers, not an increment one writer makes alone.
+
+**A writer that cannot append is a denied permission, not a missing event.** RECOVERY.md:10 routes "missing authority, denied permission, exhausted budget or unresolved gate" to block the item and report the exact failed gate, and explicitly forbids substituting another route. So a dispatched agent that holds the log path and cannot write — no execute permission, the wrapper absent from its environment, a read-only mount — does not go to the re-dispatch path above, because re-dispatching a deterministic environment failure is that forbidden substitution and it would spend Archie and Koala passes on a condition no further attempt can change. The agent reports the failure, and the Orchestrator records `obligation.missed` with `response: capability_failure` and routes it to RECOVERY.md:10's gate.
+
+This is why `work.started` matters more than it appears: it is the earliest point at which an agent can demonstrate the wrapper works in its environment, so a capability failure surfaces before any work is done rather than after.
+
+**What is deliberately not enforced.** An absent `work.progress` blocks nothing. The dispatcher records `obligation.missed` and the item proceeds. Blocking real work on a missing audit line buys no safety, and the pilot needs the miss *rate* as evidence — a blocking gate would suppress the runs that produce that evidence.
 
 This narrows CR-001's decision 2 for the owner: he is being asked to accept one blocking gate, on review citation, with a bounded recovery, rather than a general refuse-to-advance rule.
 
 ## 7. Decision — the mandatory trigger, and what the pilot must observe before any cadence
 
-**Three triggers, exhaustive.** An append is mandatory on:
+**Three triggers, which §8's table is the enumeration of.** An append is mandatory on:
 
 1. **Every write to durable coordination state** — appended before the record is replaced, inside the lock.
 2. **Every decision another agent or the owner would otherwise have to infer** — the selection basis, each deferral and its reason, a failed gate, merge intent before the external call, a pause, a takeover, a reconciliation.
@@ -191,7 +223,11 @@ This narrows CR-001's decision 2 for the owner: he is being asked to accept one 
 - **(c)** The `obligation.missed` count, by agent and by event.
 - **(d)** Log growth in lines and bytes per item.
 
-**Fix a cadence only if (b) fails because of a gap.** Choose the interval from (a)'s observed distribution rather than guessing one, and size it against (d). If (b) never fails, trigger 3's boundaries are sufficient and no heartbeat is added.
+**Fix a cadence only if (b) fails because of a gap.** Choose the interval from (a)'s observed distribution rather than guessing one, and size it against (d).
+
+**One interpretation this rule cannot settle, which belongs to the owner.** The requirement says state must be updated "on an ongoing basis," with frequency determined by experiment. Trigger 3's boundaries satisfy "each agent writes about itself," and §10.2's wrapper makes a periodic `work.progress` nearly free because the single write path already exists. What the boundaries do **not** establish is that an agent is still alive between them, and R14's "Scott must be able to tell what is running" is about exactly that. Reading "frequency to be determined" as "possibly no cadence at all" is therefore an interpretation of the requirement rather than a finding from it, and it is the owner's to make. The decision procedure above stands either way; what the owner settles is whether an empty result retires the question or leaves a minimum cadence required.
+
+**A constraint on how any cadence may be used.** The absence of an observation is never evidence that an agent is inactive. STATE.md:68 is explicit that an expired timer alone cannot establish that a reservation or claim owner is inactive, and §4 names events as takeover evidence — so a gap in the log is a prompt to reconcile, never itself the reconciliation.
 
 ## 8. The closed event vocabulary
 
@@ -205,6 +241,7 @@ Derived from the occurrences OBSERVABILITY.md:9 already requires recording, so t
 | `item.reserved` | target, registry | planned → reserved | Orchestrator | stage transitions; slot reservations |
 | `item.implementing` | registry | reserved → implementing; reviewing → implementing on remediation | Orchestrator | stage transitions |
 | `item.reviewing` | registry | implementing → reviewing | Orchestrator | stage transitions |
+| `review.recorded` | registry | reviewing → reviewing | Orchestrator | review outcomes — the registry's only writer for `reviews` and `independent_verification_evidence` |
 | `item.queued` | registry | reviewing → queued | Orchestrator | stage transitions; enqueue |
 | `slot.released` | target | none | Orchestrator | slot releases |
 | `slot.taken_over` | target | none | Orchestrator | ownership changes |
@@ -217,7 +254,7 @@ Derived from the occurrences OBSERVABILITY.md:9 already requires recording, so t
 | `item.integrated` | registry | merged → integrated | Aegis | the separate `integrated` outcome; post-merge validation |
 | `item.blocked` | registry | any → blocked | Orchestrator or Aegis | blocks; escalations |
 | `item.resumed` | registry | blocked → recorded resume stage | Orchestrator or Aegis | recovery |
-| `item.closed` | registry | any → closed | Orchestrator | stage transitions |
+| `item.closed` | registry | any → closed | Orchestrator | stage transitions — **`closed` is a new state this design introduces; it appears nowhere in STATE.md** (§13) |
 | `pause.started` | registry or pause | instance or target pause | Orchestrator or Aegis | pauses |
 | `pause.cleared` | registry or pause | pause lifted | Orchestrator or Aegis | who cleared them |
 | `recovery.reconciled` | registry, target or pause — whichever the reconciliation corrects, named in `records` | unchanged, or corrected | whoever reconciles | recovery |
@@ -236,6 +273,16 @@ Derived from the occurrences OBSERVABILITY.md:9 already requires recording, so t
 | `work.blocked` | any dispatched agent | worker boundary |
 
 **Two occurrences deliberately get no event of their own.** *Retries* ride the `attempt` field on the transition that re-enters the stage, together with that transition's reason — a separate retry event would record the same fact twice and give a projection two places to disagree. *Escalations* ride `item.blocked` with its `decision_needed` field, because under R1 and RECOVERY.md:10 an escalation that does not stop the work is not an escalation; it stops the item, and a stopped item is blocked.
+
+**Why `review.recorded` is a transition and not a duplicate of `review.completed`.** STATE.md:50 records `verification_evidence` and `independent_verification_evidence` "as review proceeds," and STATE.md:52 records `reviews` with each role, disposition and reviewed SHA. Those are registry fields, and a registry field can only be written by a transition event — §2 makes observations unable to project. The only registry transitions otherwise in the review window are `item.reviewing`, which happens before any review, and `item.queued`, which happens after all of them. Without this event those adopted fields have no writer at all: they would be unreachable, and contract 1's replay equality would be false the moment a live implementation populated them.
+
+It is also the narrower of two available readings. Carrying the dispositions only at `item.queued` would leave the registry blank through the entire review phase, so a crash mid-review would project `reviewing` with no record of which reviewers had passed — which is one of the five questions OBSERVABILITY.md:11 requires answering after a restart. Recording each disposition as it arrives answers it from the projection rather than only from the log.
+
+It does not breach §3's rule against writing under another agent's name. `review.completed` stays the reviewer's own first-hand record; `review.recorded` is the Orchestrator's record of receiving it, and it cites the reviewer's `event_id` rather than restating a disposition as its own.
+
+**The post-merge-failure composition, named because it is the largest transition in the design and every other example is smaller.** WORKFLOW.md:36 requires a failed post-merge check to keep the item `merged`, pause further integration on that target, and hold every dependent blocked. That is one transition writing three kinds of record across two files: the target pause, the item left at `merged` with its failure evidence, and a `blocked` entry per dependent. It is `pause.started` with `records` naming both the pause record and the registry, carrying a post-image per affected item, accompanied by a `gate.failed` observation naming the check. §4.1's fixed replacement order and §4.2's compare-and-set both apply, and this is the case that exercises them hardest.
+
+**The sibling-instance check has no field, and it needs one.** STATE.md:54 requires checking other instances before queueing a PR or claiming it, and WORKFLOW.md:31 requires checking siblings for unresolved integration on the same target. Neither check leaves a record under the vocabulary as otherwise specified, so nothing establishes that it happened. `item.queued` and `claim.acquired` therefore carry `sibling_check` — the instances examined and what each held for the PR or target. OPEN-ITEMS.md §9 records a real incident at exactly this seam, where sibling registries held items as `implementing` against PRs the live instance had queued, so the absence of this record is not hypothetical.
 
 **Unknown values are not accepted.** A reader meeting an `event` outside this table stops and flags the instance for reconciliation under §6 tier 3. Extending the vocabulary is a change to this table and to `schema_version`, not something a writer does unilaterally.
 
@@ -269,9 +316,20 @@ The distinction is the whole point: today "use null for unavailable IDs" leaves 
 | Field | Type | Contract |
 | --- | --- | --- |
 | `records` | array of `registry` \| `target` \| `pause` | Every record this transition writes, in replacement order, registry last (§4.1) |
-| `post_images` | object keyed by record name | The complete post-transition image of each named record |
+| `post_images` | object keyed by record name | The post-transition image at that record's **write granularity**, defined below — not the whole file for the registry |
 | `prior_state`, `next_state` | string | Required when `records` includes `registry`; equal when the record changes without a state change |
 | `registry_revision` | integer | Required when `records` includes `registry`; exactly the prior revision plus one. `null` otherwise — a `slot.*`, `claim.*` or target pause transition writes no registry change, so **the gaplessness check in §6 tier 3 is defined over registry-writing events only** |
+
+**Write granularity, because the registry and the small records differ.** `work-items.json` holds every item, so "the complete image of the record" would mean carrying the entire registry in every event — O(items) bytes per append, and a fold that cannot be expressed per item. The granularity is therefore stated per record:
+
+| Record | Post-image granularity |
+| --- | --- |
+| `registry` | The affected **item's** entry, complete. Plus the instance-level `paused` value when a pause event writes it. |
+| `target`, `pause` | The complete record. Both are small and whole-record scoped, and a sibling instance may hold concurrent state in them, so a partial image would not support §4.2's compare-and-set. |
+
+**Canonical serialization, which contract 1 compares against, is defined here so the comparison is runnable:** UTF-8, object keys sorted lexicographically at every depth, no insignificant whitespace, integers emitted without a decimal point, and no trailing newline inside the value. A rebuild equals the live registry when their canonical forms are byte-identical. Without this the comparison would fail on key order alone.
+
+The registry's three remaining top-level fields are derived rather than carried: `revision` is the event's `registry_revision`, `last_transition_event_id` is the event's own `event_id`, and `paused` comes from the most recent pause event. A per-item image plus those three reconstructs the file exactly, which is what contract 1 asserts.
 
 ### 9.3 Required `details` keys
 
@@ -285,6 +343,7 @@ So `details` holds the *decision* and the *cross-reference* — what the post-im
 | `item.reserved` | — | Everything required is in the registry and target post-images |
 | `item.implementing` | `dispatch_owner`, `log_path_supplied`; `reason` on a remediation re-entry | Who was dispatched, and why the stage was re-entered. `log_path_supplied` records that the dispatch carried the log path, without which pilot observable (c) cannot tell reviewer non-compliance from dispatcher omission — the distinction the observable exists to measure |
 | `item.reviewing` | — | Candidate, plan and evidence are registry fields |
+| `review.recorded` | `review_event_id` | Cites the reviewer's own first-hand `review.completed`. The disposition, reviewed SHA and evidence land in the item's `reviews` entry in the post-image, so they are not restated here |
 | `item.queued` | `review_event_ids`, `coverage_basis`, `omitted_stages` | `review_event_ids` cites each `review.completed` at the final head. `coverage_basis` accounts for any delta not covered that way, as a discriminated form rather than free text — `rechecked` with the reviewer's `event_id` on the delta and its SHA range, or `no_recheck_required` with the SHA range, the basis for judging the delta neither unrelated nor substantive, and the Orchestrator as deciding authority (§6). `omitted_stages` records why a conditional stage was skipped, which WORKFLOW.md:18 requires and no other event holds |
 | `slot.released`, `slot.taken_over` | `prior_owner`; `reconciliation_evidence` for a takeover | The displaced owner is absent from the post-image by construction |
 | `claim.acquired` | — | The claim record is the post-image |
@@ -301,7 +360,7 @@ So `details` holds the *decision* and the *cross-reference* — what the post-im
 | `recovery.reconciled` | `discrepancy`, `resolution`, `evidence` | What disagreed and how it was resolved |
 
 **The roll-forward is itself a write, so it is itself a transition.** §4.1 and §4.2 replace a durable record, which trigger 1 makes an append-before-replace. That append is a `recovery.reconciled` event naming in `records` every record the roll-forward touched, so a reader can never find a durable record changed by a step the log does not contain.
-| `review.completed` | `role`, `disposition`, `reviewed_sha`, `evidence` | Observation; there is no post-image |
+| `review.completed` | `role`, `disposition`, `reviewed_sha`, `evidence` | Observation; there is no post-image. `disposition` is drawn from the role's own vocabulary — a conformance or correctness verdict for Archie and Koala, one of Tess's four statuses for Tess (§6) |
 | `item.deferred` | `reason`, `candidate_item_id` | Observation |
 | `gate.failed` | `gate`, `evidence`, `next_owner` | Observation |
 | `obligation.missed` | `missing_event`, `missing_agent`, `response` (`redispatched` \| `recorded_only` \| `capability_failure` \| `budget_exhausted`) | Observation. `capability_failure` covers an agent that held the log path and could not write; `budget_exhausted` is the terminal value that hands the item to RECOVERY.md:8's block-and-escalate |
@@ -312,7 +371,7 @@ So `details` holds the *decision* and the *cross-reference* — what the post-im
 
 `work.finished` is the one place the rule tolerates an apparent overlap. Its `candidate_sha` and `test_plan_ref` also reach the registry through the Orchestrator's `item.reviewing` transition, but they are two different claims: the worker's account of what it produced and the Orchestrator's record of what it accepted. A disagreement between them is a finding, not a defect in the schema.
 
-**There is no `class` field**, even though §2's two classes would seem to want one. A reader meeting an unknown `event` stops under §6 tier 3 rather than proceeding, so nothing ever needs to classify an event it does not recognize. `schema_version` does the forward-compatibility work that remains — telling a reader whether it can interpret a *known* event's field set.
+**There is no `class` field**, even though §2's two classes would seem to want one. A reader meeting an unknown `event` stops under §6 tier 3 rather than proceeding, so nothing ever needs to classify an event it does not recognize. `schema_version` tells a reader whether it can interpret a *known* event's field set, and §6 tier 3 states what a reader does when it cannot — stop and flag, rather than proceed on a guess. Without that rule the field would be as inert as a `class` field would have been.
 
 ## 10. The append mechanism
 
@@ -358,7 +417,19 @@ The wrapper is also what makes the obligation in §3 expressible as a single lin
 
 Evidence goes in by reference — a path or a URL — never inline, which OBSERVABILITY.md:13 already prefers for a different reason. A record is capped at 8 KiB. **That cap is log hygiene, not a safety limit**: §10.1 shows the wrapper is atomic well past it, so the cap exists to keep lines readable with standard JSON tools and to bound log growth, which is trigger-7 observable (d). Overriding it is a judgment call with no correctness consequence, unlike the mechanism itself.
 
-Local filesystem only. The Git common directory is local by construction; a network filesystem invalidates the append guarantee and is outside this design. Readers tolerate a torn final line, as STATE.md:75 already requires.
+**Local filesystem only, which is a deployment fact rather than an assumption.** This variant of AgentFlow runs on a single machine with local disk, with multiple processes across the worktrees of one clone. No network filesystem is in scope, which matters because a network filesystem invalidates the append guarantee §10.1 measures. A second AgentFlow implementation on LangGraph is planned for more demanding deployments; the mechanism here is scoped to this variant and should not be assumed to carry over to a server-backed sibling, where the ordering and atomicity properties would come from the store instead.
+
+A crash during the single write can leave a torn final line. STATE.md:75 classes a partial line with a missing transition and invalid JSON — all requiring reconciliation — so a reader reconciles it rather than tolerating it, as §6 tier 3 and contract 3 both state.
+
+### 10.4 Two feasibility questions, settled rather than assumed
+
+The lock-free conclusion in §5 and the enlarged transition lines in §4 both depend on facts about the environment rather than about the design, so neither is left as an assumption.
+
+**Can one write carry the largest post-image?** Yes. §10.1 measures it clean at 8 KB, 65 KB and 200 KB through a single `write(2)`, which is well past the 8 KiB cap and past any plausible item entry. This is what makes the cap hygiene rather than a correctness boundary.
+
+**Can a dispatched agent append to an absolute path outside its working directory?** Observed yes, with a stated limit on what that proves. A dispatched reviewer reads the candidate from an isolated extraction (WORKFLOW.md:16) while the log sits under the Git common directory, so the append necessarily crosses out of the agent's working directory. A subagent holding only `Bash` has been observed writing to an absolute path outside its working directory on this machine, so the capability exists and is not blocked by default.
+
+What that does **not** establish is that the pilot's dispatch configuration will permit it, because sandboxing is configurable per invocation and a future configuration could refuse it. That residual is a configuration check at pilot time, not a design unknown — and §6 is already correct either way: a first append that fails surfaces at `work.started` and routes to RECOVERY.md:10's gate, so a refusing sandbox halts the agent immediately instead of being discovered after a full review has been spent.
 
 ## 11. Acceptance contracts
 
@@ -366,26 +437,33 @@ Testable statements, each falsifiable without reading the implementation.
 
 | # | Contract | Observable pass condition |
 | --- | --- | --- |
-| 1 | Replay equality | After a sequence of transitions, a rebuild from the log equals the live registry under canonical serialization. |
+| 1 | Replay equality | After a sequence of transitions, a rebuild from the log equals the live registry under canonical serialization, including the three derived top-level fields (§9.2). |
+| 1a | Every registry field has a writer | For each field STATE.md:48–52 defines, name the event that writes it and show it surviving a rebuild. `reviews` and `independent_verification_evidence` come from `review.recorded`; a field with no writer is a defect, not an empty value. |
 | 2 | Roll-forward across a two-record transition | Interrupt between the target replace and the registry replace. On restart the record that is behind rolls forward from the event's post-image, and the live reservation count for the target matches it (§4.1). |
 | 2a | Roll-forward does not clobber a sibling | Interrupt instance A mid-transition, let instance B reserve the other slot, then restart A. A's compare-and-set fails on the changed revision, B's reservation survives, and the condition is reported for reconciliation rather than overwritten (§4.2). |
+| 2b | A shared record rolls forward on a matching revision | Interrupt before **either** replacement, so the shared record has not been written at all. On restart the compare-and-set finds the revision still matching, applies the post-image, and the resulting reservation or claim count is correct. This is the compare-and-set's success branch, which contracts 2 and 2a both start past. |
 | 3 | Registry-ahead detection | Truncate the log. The reader stops and flags the instance for owner repair. It does not skip the record and does not advance the registry. |
 | 4 | Concurrent append integrity | Three agents each append K records of 8 KiB concurrently through the wrapper. The log holds exactly 3K lines and every line parses. Measured in §10.1; re-measure on each platform the workflow is enabled on. |
 | 5 | Unknown event | Inject an `event` outside §8. The projection stops and flags; the registry does not advance. |
 | 6 | Citation gate and its recovery | Suppress a reviewer's append. `item.queued` is refused, `obligation.missed` names the agent and the absent event, and a re-dispatch inside RECOVERY.md:8's budget completes the transition. Then exhaust the budget on a second item and confirm it terminates in a recorded block-and-escalate naming an owner, not a loop. |
 | 6a | Coverage by recheck | Run an item where Tess commits after Koala's disposition. `item.queued` succeeds on a `rechecked` `coverage_basis` citing Archie's `review.completed` on the documentation delta, without re-dispatching Koala (§6). |
+| 6c | A denied append blocks rather than re-dispatches | Remove execute permission on the wrapper for one dispatched agent. It reports at `work.started`, `obligation.missed` records `response: capability_failure`, and the item routes to RECOVERY.md:10's block-and-report gate. **The contract fails if any Archie or Koala pass is consumed**, since that is the substituted route RECOVERY.md:10 forbids (§6). |
+| 6d | Unrecognized schema_version stops the reader | Append a record carrying a `schema_version` the reader does not know. The reader stops and flags the instance; it does not skip the record and does not advance the registry (§6). |
+| 6e | Post-merge failure writes one composed transition | Fail a post-merge check. One `pause.started` transition names both the pause record and the registry, the item stays `merged`, every dependent gains a `blocked` entry, and a `gate.failed` observation names the check. A rebuild reproduces all of it (§8). |
 | 6b | Coverage without a recheck | Rebase a reviewed candidate onto a moved base before queueing, producing a delta no reviewer rechecks. `item.queued` succeeds on a `no_recheck_required` `coverage_basis` naming the SHA range and the Orchestrator's basis. Then omit one delta's SHA range from `coverage_basis` and confirm the gate refuses the transition on an unaccounted span — so the form admits a recorded judgment and not an unmentioned delta. A delta the Orchestrator misjudges as non-substantive is well-formed here by construction and is caught at WORKFLOW.md:33's re-verification of final reviewed scope, not at this gate (§6). |
-| 7 | Validation failure strands nothing | Make a writer emit a record that fails §6 tier 1. The transition aborts with no durable record changed, the registry lock is free afterwards, and the item remains at its prior state and resumable. |
+| 7 | Validation failure cannot reach a record | Make a writer emit a record that fails §6 tier 1. Assert the stronger property rather than the outcome: because the wrapper validates before its single write and every append precedes every replace, **no durable record can be changed by a transition whose event failed validation**. The lock is free afterwards and the item is resumable at its prior state. |
 | 8 | Non-AgentFlow review unaffected | Invoke Archie and Koala under `objective-review-agent` with no AgentFlow log path. Neither writes anything and both behave as they do today. |
-| 9 | Restart answers the five questions | After a deliberate restart mid-stage, the projection and the log answer each question at OBSERVABILITY.md:11. Record which, if any, could not be answered — this is trigger-7 observable (b). |
+| 9 | Restart answers the five questions | After a deliberate restart mid-stage, each question at OBSERVABILITY.md:11 is answered from the projection and the log. **The contract fails if any one of the five cannot be answered** — it is not satisfied by recording which could not. Note that "which two worktrees are active" needs the sibling registries, not the targets record: STATE.md:62 keeps the owning instance there while STATE.md:50 keeps the worktree in that instance's registry, so this question is answered per instance and requires reading each one. |
 
-## 12. Evaluation against the five criteria
+## 12. Self-evaluation against the five criteria
+
+This is the designer's own assessment. It is not a review verdict, and nothing here should be read as one.
 
 | Criterion | Verdict | Basis |
 | --- | --- | --- |
 | Sufficient | PASS | CR-001 gaps 1–6 are each answered and traceable: R3 at §4.1/§4.2, R7 and WORKFLOW.md:18 at §6, R13 at §6's recovery, R14 at §8/§9. §8 derives every event from a clause of OBSERVABILITY.md:9 and names the two occurrences deliberately left without one. §6's three composing forms account for every path WORKFLOW.md:18 sanctions, over the full revision span. |
 | Sound | PASS | The lock already spans the transition, so transition order is free; no consumer needs observation order; the fold is idempotent. Both interruption windows are closed — the shared records by the compare-and-set at §4.2, the roll-forward's own write by `recovery.reconciled`. The available overclaim, that all state is rebuildable from the log, is refused at §4. |
-| Feasible | PASS | No new store, process or daemon. The mechanism is the one available to the most constrained writer, verified against `agents/archie.md:4` and `agents/koala.md:4`. §10.1 rests on measurement scoped to the platform it was taken on. The span check is set arithmetic over SHAs the record already carries. |
+| Feasible | PASS | No new store, process or daemon. The append wrapper is invocable from `Bash`, which is the only write mechanism the most constrained writers have — verified at `agents/archie.md:4` and `agents/koala.md:4`. Two feasibility questions the design turned on are settled in §10.4 rather than assumed. The span check is set arithmetic over SHAs the record already carries. |
 | Reasonable | PASS | One responsibility, on the agents that already hold the lock. Retries and escalations are denied events of their own, there is no `class` field, and the shared-record hazard, the roll-forward's append, the enum gaps and the coverage forms each reuse an existing mechanism rather than adding an entity. |
 | Economical | PASS | One line per boundary and a larger transition line, against a manual reconciliation that becomes a rule and a mutex removed from the hot path. The 8 KiB cap is hygiene, not safety, and is labelled as such. |
 
@@ -403,9 +481,11 @@ This design modifies no adopted file. The list is what has to change for it to h
 | OBSERVABILITY.md:13 | The registry supplies current state | The registry is a projection; the log is authoritative for it (§4) |
 | STATE.md:74 | "enough detail to reconcile the change"; the protocol covers the registry write only | The complete post-image of every record the transition writes, in a fixed replacement order (§4, §4.1) |
 | STATE.md:75 | The restart check compares the registry revision and last transition event ID | It compares every record the last transition event names against that event's post-image (§4.1) |
+| STATE.md:50, :52 | `reviews` and `independent_verification_evidence` are recorded with no stated writer | `review.recorded` writes them as each disposition arrives (§8) |
 | STATE.md:62, :54 | Neither `targets/<key>.json` nor `integration-pause.json` carries a revision | Both carry a `revision`, for the compare-and-set in §4.2 |
-| STATE.md:76 | The owner reconciles a crash before another **integration pass**; nothing gates a sibling engineering reservation | The compare-and-set in §4.2 carries it. The owner gate is not widened — one mechanism, not two (§4.2) |
+| STATE.md:76 | The owner reconciles a crash before another **integration pass**; nothing gates a sibling engineering reservation | The compare-and-set in §4.2 carries it, and the owner gate is not widened. These are not equivalent and the design takes the weaker one knowingly: the gate would prevent, the compare-and-set only detects afterwards. A sibling may legitimately reserve against an unreconciled crash, and that is correct rather than merely tolerated — what the compare-and-set prevents is the overwrite that would make the count wrong (§4.2) |
 | WORKFLOW.md producer and consumer sections | No event named per transition | Each transition names the event it must append (§3) |
+| SKILL.md:38, :46 | Both describe Archie and Koala as read-only reviewers | The description accommodates the conditional append, or the append routes elsewhere. Their agent files are not the only place the read-only characterization lives (§3) |
 | SKILL.md:23 | Points at OBSERVABILITY.md for audit records | States the Orchestrator's own appends and the identity set it must pass to every dispatched agent (§3) |
 | `agents/codee.md` | No state obligation | The events it owns, the trigger, and that the log path arrives in its dispatch (§3) |
 | `agents/aegis.md` | Reads OBSERVABILITY; no event list | The events it owns (§3) |
