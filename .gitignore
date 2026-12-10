@@ -169,3 +169,8 @@ patches/
 
 .sync/
 .agents/.sync/
+
+
+# AgentFlow configuration and state
+.agentflow.yml
+.agentflow/
