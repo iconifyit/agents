@@ -52,13 +52,13 @@ Before this unit of work, commit `26eaa38` ("feat: add the AgentFlow project wor
 
 2026-12-09 16:49:18 — `be78fb8` supersedes it with 0.0.3, rejecting the missing-test policy. ADR status becomes Accepted. Layers 1-3 are complete and deployed.
 
+2026-12-09, between 16:49:18 and 21:37 — Archie reproduces exit 2 on the prescribed invocation in a sandbox repository with the opt-in present. The bounds are the commit time of `be78fb8` and the modification time of a memory file written after the report; they come from the orchestrator that dispatched him, with that basis stated. The revision he exercised is `be78fb8`, and `git log --oneline -- hooks/policy_guard.py` returns only `a6e91e4`, so the guard he exercised is the guard on the branch now — verified here independently of the report.
+
 2026-12-10 14:16:58 — `c638c9a` "chore: add .agentflow.yml to gitignore". Adds the filename to `.gitignore:175`. The file is already tracked, so the entry has no effect on it. This commit is on the branch under investigation and was not in the list supplied with the task.
 
-2026-12-10 19:25:47 UTC — PR #36 last updated; head `c638c9a`, base `develop`, state open, mergeable `null`.
+2026-12-10 19:25:47 UTC (14:25 EST) — PR #36 last updated; head `c638c9a`, base `develop`, state open, mergeable `null`.
 
-2026-12-10, before this investigation — Archie reproduces exit 2 on the prescribed invocation in a sandbox repository with the opt-in present and the correct agent identity. The exact time is not established.
-
-2026-12-10, during this investigation — the live guard denies three read-only commands issued by this investigation. Times not recorded beyond the session.
+2026-12-10, during this investigation — the live guard denies four commands issued by this investigation, none of which could merge anything. Times not recorded beyond the session.
 
 ## Failures
 
@@ -258,6 +258,8 @@ The deployed guard is a symlink into this repository's working tree, so what is 
 
 Effect: the policy's existence is coupled to the checkout state of one feature branch in one clone. Independent.
 
+Reproduced twice. The orchestrating agent ran the same two checks separately and reached the same result, adding that the symlink points at the working-tree path rather than at a committed object, which is the mechanism behind it.
+
 ### F19 — No automated gate runs the tests
 
 `.github/` contains one file, `copilot-instructions.md`. There is no workflow, and `git ls-files` shows no CI configuration anywhere in the repository.
@@ -397,7 +399,7 @@ Not investigated, and not implicated: the engineering producer and tracking-cont
 
 ## Detection
 
-F1 was reported by a person. Archie reproduced exit 2 in a sandbox repository with the opt-in present, some time between the guard going live on 2026-12-09 16:26 and this investigation on 2026-12-10; the exact time is not established, so the latency is bounded at roughly a day rather than measured. The system did report the denial, legibly, with its reason; what no part of the system reported was that the denial was wrong.
+F1 was reported by a person. Archie reproduced exit 2 in a sandbox repository with the opt-in present, between 2026-12-09 16:49:18 and 21:37 — so within about five hours of the guard going live at 16:26, and against the revision that is still on the branch. The system did report the denial, legibly, with its reason; what no part of the system reported was that the denial was wrong. That distinction is the whole of F1's detection story: the mechanism worked exactly as built and said so clearly, and only a reviewer comparing the message against `WORKFLOW.md:35` could tell that the correct behaviour was a defect.
 
 F12 was reported by the system, four times, to this investigation, in the form of its own denial messages. It is the only failure here that the deployed mechanism surfaced on its own, and it surfaced as an obstruction rather than as a finding.
 
@@ -416,8 +418,6 @@ What value the harness sends in `agent_type` when Aegis is dispatched through `s
 Whether a `permissions.deny` entry written as `Edit(...)` also governs `Write` and `MultiEdit`. The deny list holds only the two `Edit` entries, and the guard's own file-tool branch is unreachable under the Bash-only registration (F13), so this determines whether any live control protects the config against a file tool. ADR-004 records the counterfactual as untested and notes that the refusal it observed named a denied directory rather than a denied file, which the rule's form does not explain. Establishing it: a disposable repository at a path the pattern covers, attempting `Write` and `MultiEdit`. Not tested here, because a `Write` against the real file cannot be made non-destructive and would overwrite the owner's policy.
 
 What the harness does with a dangling hook path registered for `Bash` with `onFailure: block`. This decides the operational consequence of F18 when the repository is on `develop`. Establishing it would require checking out `develop` in the live repository, which would change the deployed policy mid-investigation; not done.
-
-When Archie reproduced the F1 denial. Needed only to close the timeline.
 
 Whether `rules/destructive-actions.md:45` is intended as a hard gate when read with line 49 — in which case no delegated merge can proceed until a mechanism enforces branch scope — or whether the rule's scope requirement is to be narrowed. The rule and ADR-004 answer this differently and nothing reconciles them. This is a decision, not a fact to be established by inspection.
 
