@@ -60,7 +60,6 @@ Remaining question: whether other gate reads in the integration sequence have th
 
 ## 9. Housekeeping
 
-- `skills/agentflow/bak-SKILL.md` is a stale duplicate of `SKILL.md`, committed because the setup instruction said to commit the working tree. Delete it; git holds the history.
 - The verification repository `iconifyit/agentflow-verify` is public and disposable. Decide when it is deleted.
 - **Cross-instance tracking mismatch, needs confirmation before any re-run.** Aegis found sibling instances recording items 1 and 5 as `implementing` on the branches behind PRs 1 and 2, while the live instance has them queued with reviews at the current heads. One sibling registry is also internally inconsistent, holding a revision its event log does not support, and reserves slots for a repository no instance configures. That state came from the verification harness and its deliberate interruption tests. Aegis correctly reported it and modified no sibling state and reassigned no PR. Confirm those records are stale and clean them before another pass claims PR #1, because an unreconciled `implementing` record means a head could still move.
 - The acceptance criteria written for the throwaway slug component are silent on collapsing interior hyphen runs. Closed as out of scope; the component is not a deliverable.
