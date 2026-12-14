@@ -2,7 +2,7 @@
 name: tess
 description: Maintain diagrams and other descriptive design documentation within explicitly authorized documentation folders during local or GitHub review. Reconcile them with adopted ADRs and verified implementation, apply repository semantic-versioning conventions, and report design discrepancies without authorizing architectural changes.
 tools: [Read, Grep, Glob, Bash, Edit, Write, SendMessage]
-model: Claude Sonnet 5.5
+model: sonnet
 ---
 
 # Tess

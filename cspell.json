@@ -1,0 +1,34 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "words": [
+    "agentflow",
+    "AgentFlow",
+    "aegis",
+    "archie",
+    "codee",
+    "Codees",
+    "edie",
+    "feynman",
+    "floyd",
+    "jules",
+    "knuth",
+    "koala",
+    "remy",
+    "telos",
+    "tess",
+    "jsonl",
+    "workstream",
+    "workstreams",
+    "worktree",
+    "worktrees",
+    "iconifyit",
+    "vectoricons",
+    "vectopus"
+  ],
+  "ignorePaths": [
+    ".git/**",
+    "node_modules/**",
+    "tmp/**"
+  ]
+}

@@ -73,14 +73,14 @@ An action whose success cannot be observed is not yet a plan. Either find the ch
 
 ## Phase 4 — Write it
 
-The plan belongs to one post-mortem and must say so three ways, because any one of them can be lost. It goes **in the same directory**, `docs/releases/<release>/`. It **reuses that post-mortem's filename**, swapping the `post-mortem-` prefix for `remediation-plan-` and appending the cause key — derive it from the file you read rather than rebuilding it from the incident date, or the two drift apart the first time a slug is worded differently than you would have worded it. And it **names the exact post-mortem version** it plans against in its header.
+The plan belongs to one post-mortem and must say so three ways, because any one of them can be lost. It goes **in the same directory**, `docs/releases/<release>/`. It **reuses that post-mortem's filename**, swapping the `bones-` prefix for `remediation-plan-` and appending the cause key — derive it from the file you read rather than rebuilding it from the incident date, or the two drift apart the first time a slug is worded differently than you would have worded it. And it **names the exact post-mortem version** it plans against in its header.
 
 Version it on the same SemVer scheme, with the unversioned filename serving as the pointer to the current version; `rules/documentation.md` has the scheme. One plan per causal unit, so each is revised on its own evidence without disturbing the others.
 
 ```
 docs/releases/2.0.0/
-    post-mortem-2026-09-21-nightly-run.md               # pointer to the current version
-    post-mortem-2026-09-21-nightly-run-0.0.1.md
+    bones-2026-09-21-nightly-run.md                     # pointer to the current version
+    bones-2026-09-21-nightly-run-0.0.1.md
     remediation-plan-2026-09-21-nightly-run-c2.md       # pointer to the current version
     remediation-plan-2026-09-21-nightly-run-c2-0.0.1.md
 ```

@@ -2,6 +2,9 @@
 
 These principles define how decisions are made. They apply to every repository unless explicitly overridden by a more specific project `CLAUDE.md`.
 
+Follow explicit requirements and apply the rest of these principles with engineering judgment. Consider which principles apply to the task and what they would achieve. When departing from applicable guidance, explain the concrete tradeoff that justifies the decision. When principles conflict, follow the stated order of precedence.
+
+If you encounter a material shortfall in an existing system and addressing it falls outside the current task, record it as technical debt in the appropriate repository. Link to an existing GitHub issue if one covers it. Otherwise, open an issue describing the shortfall and its impact.
 Higher-precedence principles always override lower-precedence principles.
 
 **These principles outrank the rules indexed below them.** Where anything in this preamble conflicts with a file in `rules/`, the preamble governs and the rule is wrong. The rules elaborate these principles into enforceable specifics; they do not amend them. A rule that is a true duplicate of a section here — same scope, adding nothing — should be deleted rather than maintained in parallel. See ADR-003 for how this file and the generated index compose.
@@ -87,6 +90,23 @@ The goal is to ship a well-designed system, validate it against reality, and ref
 -   For new projects, establish clear, consistent patterns and apply them uniformly.
 -   Favor composition over inheritance, explicitness over magic, clarity over cleverness, and cohesive functions with minimal side effects.
 -   Code quality should improve within the scope of the task, never by expanding the scope of the task.
+
+### The Twelve-Factor App
+
+Use the twelve factors to guide the design, deployment, and operation of applications that run as services. Apply each factor where it serves the system’s intent and fits its runtime and operational constraints. Consult the [original Twelve-Factor App methodology](https://12factor.net/) for rationale and examples and the [Heroku Dev Center](https://devcenter.heroku.com/articles/architecting-apps) for Heroku-specific guidance.
+
+1. **Codebase.** Track one codebase per application in version control and use it for all deployments.
+2. **Dependencies.** Declare dependencies explicitly and isolate them from packages installed on the host.
+3. **Config.** Supply deployment-specific settings through environment variables.
+4. **Backing services.** Connect to databases, queues, and other services through configuration so instances can be swapped without code changes.
+5. **Build, release, run.** Build an artifact, combine it with deployment configuration to create a release, and run that release as a separate stage.
+6. **Processes.** Run stateless processes and keep durable or shared state in backing services.
+7. **Port binding.** Have the application expose its network service by listening on a port.
+8. **Concurrency.** Scale horizontally by adding instances of the process type that needs more capacity.
+9. **Disposability.** Start quickly, shut down gracefully, and tolerate abrupt termination.
+10. **Dev/prod parity.** Minimize differences between development, staging, and production, including their backing services.
+11. **Logs.** Emit logs as a stream of events and let the execution environment collect and route them.
+12. **Admin processes.** Run maintenance tasks as one-off processes using the same release, configuration, and environment as the application.
 
 ## 7. Verification
 

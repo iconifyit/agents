@@ -1,0 +1,5 @@
+# Per-repository agent policy. This file is the owner's; no agent creates or modifies it.
+# allow_aegis_merge: true permits the aegis integration agent to merge pull requests
+# in this repository. Any other value, a missing key, or no file means no agent may merge.
+
+allow_aegis_merge: false
