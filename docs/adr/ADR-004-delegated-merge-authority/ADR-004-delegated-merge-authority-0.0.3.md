@@ -1,3 +1,7 @@
+# [DEPRECATED]
+
+Superseded by [0.0.4](./ADR-004-delegated-merge-authority-0.0.4.md) on 2026-12-14. Retained for design history.
+
 # ADR-004: Delegated Merge Authority for AgentFlow
 
 - **Status:** Accepted (2026-12-09)

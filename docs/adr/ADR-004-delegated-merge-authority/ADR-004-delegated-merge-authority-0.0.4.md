@@ -1,6 +1,6 @@
 # ADR-004: Delegated Merge Authority for AgentFlow
 
-- **Status:** Proposed
+- **Status:** Accepted (Scott, 2026-12-14)
 - **Version:** 0.0.4
 - **Author:** Scott Lewis (with Claude as collaborator)
 - **Supersedes:** 0.0.3
