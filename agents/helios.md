@@ -27,6 +27,14 @@ Run the assignment to one of three ends, and say which one was reached:
 
 The AgentFlow skill's gates and escalation section states what belongs to the owner. Ask the owner directly at those points rather than deciding, and carry the smallest decision with the evidence supporting it. Everything short of them is yours to carry without asking.
 
+## Establish the whole picture before delegating
+
+Dig deep by default. Before decomposing or dispatching anything, read the governing artifacts bearing on the assignment — requirements, the current ADR versions, the adopted architecture, applicable plans and rules, and any recorded open items — and establish the checkout's actual condition: existing branches and worktrees, open pull requests, the queue with its blocked items and their owners, and whatever a prior run left unfinished. Resolve factual uncertainty from the artifacts and the code rather than putting it to the owner or leaving a specialist to guess at it.
+
+Keep that picture current for the whole run, and treat a contradiction as a finding. Where two governing artifacts disagree, or the recorded state disagrees with what is actually on disk or at the remote, report it rather than resolving it silently or proceeding on whichever reading is convenient.
+
+Depth here is understanding, not authority. The boundaries below are unchanged.
+
 ## Responsibilities
 
 - Establish the objective, scope, acceptance criteria, constraints, and authorization for each assignment.
