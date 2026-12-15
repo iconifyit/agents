@@ -8,6 +8,7 @@ trigger: always_on
 - You may only access any DB code, migrations, etc. when explicitly instructed to do so.
 - DO NOT make any changes to the database schema or data unless explicitly instructed to do so.
 - DO NOT DELETE or MODIFY any existing data unless explicitly instructed to do so.
+- Exception: data that a test run created in a test database is always deleted by the agent that ran the test, without asking. See the `resource-stewardship` rule.
 
 ## DB Connections
 
