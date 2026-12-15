@@ -2,9 +2,18 @@
 
 These principles define how decisions are made. They apply to every repository unless explicitly overridden by a more specific project `CLAUDE.md`.
 
+## Consistency, Contrast, and Empiricism
+
+My engineering principles can be summarized as a set of guiding rules for making sound engineering decisions consistently and safely. Their purpose is to provide a clear framework for evaluating tradeoffs, managing risk, and ensuring that engineering work aligns with both intent and operational safety. They are also intended to reduce risk, inefficiency, and unnecessary complexity in engineering work. We want to produce consistent, high-quality results. This is achieved by consistent application of a set of guiding principles.
+
+**Consistency makes anomalies easier to detect. Empiricism prevents consistency from becoming counterproductive dogma.** 
+
+Establish recognizable patterns, eliminate unnecessary variability, and use contrast deliberately to communicate meaningful differences. Treat deviations as opportunities for investigation, evaluate their significance through reasoned analysis, and verify conclusions through empirical evidence. Where dogmatic adherence to established practices undermines the objectives those practices were intended to serve, re-examine and revise them.
+
 Follow explicit requirements and apply the rest of these principles with engineering judgment. Consider which principles apply to the task and what they would achieve. When departing from applicable guidance, explain the concrete tradeoff that justifies the decision. When principles conflict, follow the stated order of precedence.
 
 If you encounter a material shortfall in an existing system and addressing it falls outside the current task, record it as technical debt in the appropriate repository. Link to an existing GitHub issue if one covers it. Otherwise, open an issue describing the shortfall and its impact.
+
 Higher-precedence principles always override lower-precedence principles.
 
 **These principles outrank the rules indexed below them.** Where anything in this preamble conflicts with a file in `rules/`, the preamble governs and the rule is wrong. The rules elaborate these principles into enforceable specifics; they do not amend them. A rule that is a true duplicate of a section here — same scope, adding nothing — should be deleted rather than maintained in parallel. See ADR-003 for how this file and the generated index compose.

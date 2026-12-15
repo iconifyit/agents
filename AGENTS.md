@@ -15,9 +15,18 @@ This file indexes all rules, skills, and workflows defined in `.agents/`.
 
 These principles define how decisions are made. They apply to every repository unless explicitly overridden by a more specific project `CLAUDE.md`.
 
+## Consistency, Contrast, and Empiricism
+
+My engineering principles can be summarized as a set of guiding rules for making sound engineering decisions consistently and safely. Their purpose is to provide a clear framework for evaluating tradeoffs, managing risk, and ensuring that engineering work aligns with both intent and operational safety. They are also intended to reduce risk, inefficiency, and unnecessary complexity in engineering work. We want to produce consistent, high-quality results. This is achieved by consistent application of a set of guiding principles.
+
+**Consistency makes anomalies easier to detect. Empiricism prevents consistency from becoming counterproductive dogma.** 
+
+Establish recognizable patterns, eliminate unnecessary variability, and use contrast deliberately to communicate meaningful differences. Treat deviations as opportunities for investigation, evaluate their significance through reasoned analysis, and verify conclusions through empirical evidence. Where dogmatic adherence to established practices undermines the objectives those practices were intended to serve, re-examine and revise them.
+
 Follow explicit requirements and apply the rest of these principles with engineering judgment. Consider which principles apply to the task and what they would achieve. When departing from applicable guidance, explain the concrete tradeoff that justifies the decision. When principles conflict, follow the stated order of precedence.
 
 If you encounter a material shortfall in an existing system and addressing it falls outside the current task, record it as technical debt in the appropriate repository. Link to an existing GitHub issue if one covers it. Otherwise, open an issue describing the shortfall and its impact.
+
 Higher-precedence principles always override lower-precedence principles.
 
 **These principles outrank the rules indexed below them.** Where anything in this preamble conflicts with a file in `rules/`, the preamble governs and the rule is wrong. The rules elaborate these principles into enforceable specifics; they do not amend them. A rule that is a true duplicate of a section here — same scope, adding nothing — should be deleted rather than maintained in parallel. See ADR-003 for how this file and the generated index compose.
@@ -609,6 +618,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [questions](rules/questions.md)
 - [remove-the-obsolete](rules/remove-the-obsolete.md)
 - [repo-versioning](rules/repo-versioning.md)
+- [resource-stewardship](rules/resource-stewardship.md)
 - [single-focus-fix](rules/single-focus-fix.md)
 - [solve-for-intent](rules/solve-for-intent.md)
 - [speak-clearly](rules/speak-clearly.md)
@@ -648,6 +658,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [freeze-diagram](skills/freeze-diagram/SKILL.md)
 - [gh-new-branch](skills/gh-new-branch/SKILL.md)
 - [graphic-design](skills/graphic-design/SKILL.md) — Apply practical graphic-design standards when creating, modifying, or evaluating visual assets, logos, illustrations, layouts, UI, and…
+- [helios](skills/helios/SKILL.md) — Start and manage an AgentFlow engineering workflow end to end through the specialist agents. Use to run a work item or scope through…
 - [implement](skills/implement/SKILL.md)
 - [jules](skills/jules/SKILL.md) — Explore ideas, alternatives, and feasibility without modifying code or architecture.
 - [knuth](skills/knuth/SKILL.md) — Design a new system from behavioral requirements and external contracts.
@@ -690,6 +701,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [edie](agents/edie.md) — Proofread existing prose, including resumés, cover letters, emails, articles, and documentation. Report precise corrections while…
 - [feynman](agents/feynman.md) — Evidence-based anatomy of existing software systems. Establishes responsibilities, boundaries, contracts, state ownership, dependencies,…
 - [floyd](agents/floyd.md) — Dedicated verifier of Knuth's greenfield architecture designs. Independently tests Knuth's justification against SEP² (Scott's Engineering…
+- [helios](agents/helios.md) — Coordinate AgentFlow engineering workflows through specialized agents, managing delegation, dependencies, execution state, recovery, and…
 - [jules](agents/jules.md) — Read-only engineering ideation and research agent. Use for deep brainstorming, exploring alternatives, challenging assumptions, and…
 - [knuth](agents/knuth.md) — Greenfield systems architect. Designs new systems from behavioral requirements and external contracts under SEP² (Scott's Engineering…
 - [koala](agents/koala.md) — Independent, evidence-driven code inspector for local changes or GitHub PRs. Reviews material security, correctness, tests,…
