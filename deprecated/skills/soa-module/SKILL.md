@@ -8,6 +8,10 @@ description: >
   "create a service for X", "new SOA module", "entity and repository for X", or similar.
 ---
 
+# [DEPRECATED]
+
+Retired: this skill describes resources specific to one project and is no longer part of the global collection. A project that needs it keeps its own copy under its `.agents/` tree.
+
 # SOA Module Scaffolding
 
 This skill creates a new SOA (Service Oriented Architecture) module following the project's
