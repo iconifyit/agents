@@ -1,8 +1,8 @@
 # CR-001: State as a first-class artifact
 
 **Status:** Proposed, awaiting owner review
-**Baseline:** [AgentFlow MVP design](DESIGN.md) §3, [OBSERVABILITY.md](../../../skills/agentflow/references/OBSERVABILITY.md), [STATE.md](../../../skills/agentflow/references/STATE.md)
-**Depends on:** the STATE.md ignore collision (PR #36 blocker 2). None of this is reviewable until that file is under version control.
+**Baseline:** [AgentFlow MVP design](DESIGN.md) §3, [OBSERVABILITY.md](../../../skills/agentflow/references/OBSERVABILITY.md), [STATE-CONTRACT.md](../../../skills/agentflow/references/STATE-CONTRACT.md)
+**Depends on:** the STATE-CONTRACT.md ignore collision (PR #36 blocker 2). None of this is reviewable until that file is under version control.
 
 ## Motivation
 
@@ -89,7 +89,7 @@ flowchart LR
 
 The structure the diagram makes visible is that engineering is parallel and integration is not. Two workstreams run concurrently, each in its own branch and worktree with its own Codee and its own review pass, and they converge on one shared queue. From there a single integration claim serializes everything: one Aegis pass per repository and target branch, one candidate per pass.
 
-The backlog is `item-1 ... item-N` and the waiting state is reached whenever there is no free slot, an unmet dependency, or a write-scope conflict, so the picture generalizes past the two lanes drawn. It generalizes in items, not in lanes: `REQUIREMENTS.md` R3 caps concurrency at two and says never to launch a third active engineering item, and `STATE.md:64` enforces that as at most two reservations per repository and target. Items three through N wait for a slot rather than opening a third lane.
+The backlog is `item-1 ... item-N` and the waiting state is reached whenever there is no free slot, an unmet dependency, or a write-scope conflict, so the picture generalizes past the two lanes drawn. It generalizes in items, not in lanes: `REQUIREMENTS.md` R3 caps concurrency at two and says never to launch a third active engineering item, and `STATE-CONTRACT.md:64` enforces that as at most two reservations per repository and target. Items three through N wait for a slot rather than opening a third lane.
 
 Both limits are enforced by one record. `targets/<key>.json` holds the two slots and the single claim, which is why the state layer is not bookkeeping around the workflow — it is the concurrency control the workflow runs on. Solid edges are ownership of a stage. Dotted edges into `events.jsonl` are the appends this change request makes mandatory; today only the Orchestrator and Aegis write anything at all, and with two live workstreams that means two Codees and two review passes leave no trace of their own.
 
@@ -103,7 +103,7 @@ Both limits are enforced by one record. `targets/<key>.json` holds the two slots
 
 4. **The log is subordinated to the registry.** `OBSERVABILITY.md:13` says the registry supplies current state and the log supplies history. Event sourcing inverts that: the log is the truth and the registry is a projection of it. As written, a registry corrupted or lost cannot be authoritatively rebuilt, which is the main thing the pattern buys.
 
-5. **Appends are required to hold the global lock.** `OBSERVABILITY.md:3` says to write each line under the shared lock. With four or more agents appending on every transition, that serializes agents against each other for an operation that does not need a mutex — a single-line append opened `O_APPEND` is atomic. It also sits awkwardly beside `STATE.md:72`, which requires the lock to be held only for the span of one state transition and never while an agent is working.
+5. **Appends are required to hold the global lock.** `OBSERVABILITY.md:3` says to write each line under the shared lock. With four or more agents appending on every transition, that serializes agents against each other for an operation that does not need a mutex — a single-line append opened `O_APPEND` is atomic. It also sits awkwardly beside `STATE-CONTRACT.md:72`, which requires the lock to be held only for the span of one state transition and never while an agent is working.
 
 6. **Nothing fails on a missing append.** There is no check, at any gate, that the expected events for a stage are present before the item advances.
 
@@ -115,9 +115,9 @@ Both limits are enforced by one record. `targets/<key>.json` holds the two slots
 
 3. **State the required and optional fields** for every event, and that an unavailable identifier is `null` rather than absent.
 
-4. **Invert the stated precedence.** Say in `OBSERVABILITY.md` and `STATE.md` that `events.jsonl` is authoritative and `work-items.json` is a projection, and require that the registry be reconstructible from the log at any revision. Keep the existing `revision` and `last_transition_event_id` mechanism, which already supports this.
+4. **Invert the stated precedence.** Say in `OBSERVABILITY.md` and `STATE-CONTRACT.md` that `events.jsonl` is authoritative and `work-items.json` is a projection, and require that the registry be reconstructible from the log at any revision. Keep the existing `revision` and `last_transition_event_id` mechanism, which already supports this.
 
-5. **Drop the lock requirement for appends.** Require the lock only for the registry replacement that accompanies a transition, as `STATE.md:72` already does. Appends to the log are lock-free and ordered by their timestamp and `event_id`.
+5. **Drop the lock requirement for appends.** Require the lock only for the registry replacement that accompanies a transition, as `STATE-CONTRACT.md:72` already does. Appends to the log are lock-free and ordered by their timestamp and `event_id`.
 
 6. **Fail the gate on missing events.** Define, per stage transition, the events that must be present for an item to advance, and have the Orchestrator and Aegis refuse to advance an item whose required events are absent. This is what turns the obligation into something other than a comment.
 

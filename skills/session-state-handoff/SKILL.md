@@ -1,12 +1,12 @@
 ---
 name: session-state-handoff
 description: >
-  Write a self-contained STATE.md before a long break or end of session so the
+  Write a self-contained state file before a long break or end of session so the
   next session (or next agent) resumes cold without context excavation: current
   branch, what landed, what's pending, standing policies, and the exact resume
   sequence. Also defines the cold-check to run on resume. Use at the Wind-down
   stage of the agentic-collaboration workflow, or any time work will be paused
-  and picked up later. Distinct from memory: STATE.md is per-repo and ephemeral;
+  and picked up later. Distinct from memory: the state file is per-repo and ephemeral;
   memory is cross-session durable truths.
 ---
 
@@ -15,16 +15,16 @@ description: >
 Agentic work spans sessions, context compactions, and sometimes multiple
 agents. The single biggest resume cost is **re-excavating "where were we?"** —
 re-reading diffs, re-deriving which branch is live, re-discovering the standing
-policies. This skill eliminates that by writing a `STATE.md` the next session
+policies. This skill eliminates that by writing a state file the next session
 reads first.
 
 The rule: **before any long break, leave a self-contained handoff.** A good
-STATE.md lets a fresh agent — with zero memory of this session — pick up
+state file lets a fresh agent — with zero memory of this session — pick up
 correctly from a cold start.
 
-## STATE.md vs. memory (don't confuse them)
+## The state file vs. memory (don't confuse them)
 
-| | STATE.md | Memory |
+| | State file | Memory |
 |---|---|---|
 | Lifespan | This effort / branch; deleted or rewritten when the work lands | Cross-session, durable |
 | Scope | One repo, local only — never synced globally | Cross-session, cross-task |
@@ -33,7 +33,7 @@ correctly from a cold start.
 | Authority | Snapshot in time — verify against `git` before acting on it | Verify against current code before recommending |
 
 If you're tempted to put a code pattern, file path, or git history into
-STATE.md, don't — that's derivable by reading the repo. STATE.md is about
+the state file, don't — that's derivable by reading the repo. It is about
 *task state*, not *codebase state*.
 
 ## When to write it
@@ -45,16 +45,15 @@ STATE.md, don't — that's derivable by reading the repo. STATE.md is about
 
 ## Where it lives
 
-**Default: `.claude/STATE.md` at the repo root — one live handoff, local to the
-repo, overwritten each session.**
+**The always-on [maintaining-state](../../rules/maintaining-state.md) rule owns the location and the filename.** It writes a new `STATE_<context>_<timestamp>.md` at the repository root on each pass, resolving the root with `git` rather than assuming the working directory. This skill calls that artifact the state file and defines no second location.
 
 - It is **per-repo and local only.** Do NOT sync it to a global location (e.g.
   `~/.claude/`): state is specific to one project's in-flight work and is
   meaningless — or actively misleading — in another repo's context.
-- One file, not a dated trail. The current state is what matters; git history
-  already preserves how the work evolved.
-- If a project's own rules mandate a different location/format, follow that
-  project rule — but the default is `.claude/STATE.md`.
+- The trail is dated, so each pass leaves its own file rather than overwriting
+  the last. Write the current state; the earlier files stay as history.
+- If a project's own rules mandate a different location or format, follow that
+  project rule.
 
 ## What goes in it
 
@@ -82,7 +81,10 @@ gh pr list --state open        # or your forge's open-PR command
 git branch --list 'claude/*'   # claude/ marks agent branches
 ```
 
-Then read `.claude/STATE.md`. **Trust `git`, not the file, where they disagree** — the
+Then read the most recent `STATE_*.md` at the repository root, together with any
+whose timestamp falls within 24 hours before it — one effort often spans several
+passes and the earlier ones can still be relevant. Where they disagree the most
+recent is current. **Trust `git`, not the files, where they disagree** — a state
 file is a point-in-time snapshot and the world may have moved (a PR merged, a
 branch deleted). Reconcile, then proceed from "What's pending."
 
@@ -100,13 +102,13 @@ branch deleted). Reconcile, then proceed from "What's pending."
 - **Narrating history instead of state.** "We discussed X, then tried Y, then
   Z failed…" — the next agent needs *where we are*, not a transcript. Keep it
   to current state + next step.
-- **Putting codebase facts in STATE.md.** File paths, patterns, git log — all
-  derivable by reading the repo. STATE.md is task state only.
-- **Stale STATE.md treated as truth.** Always run the cold-check first; the
+- **Putting codebase facts in the state file.** File paths, patterns, git log — all
+  derivable by reading the repo. It holds task state only.
+- **A stale state file treated as truth.** Always run the cold-check first; the
   file can lie after a merge or branch deletion.
 - **No resume sequence.** A handoff without the exact next commands forces the
   next session to re-derive them.
-- **Syncing STATE.md globally.** It is repo-local by design; a global copy
+- **Syncing the state file globally.** It is repo-local by design; a global copy
   bleeds one project's state into another.
 
 ## Template

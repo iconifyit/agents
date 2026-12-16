@@ -14,7 +14,7 @@ What this does **not** establish: the guard matches command text, so a `curl`, t
 
 **Resolved in commit 8422c3e.**
 
-`WORKFLOW.md`, `STATE.md` and `agents/aegis.md` now name `.agentflow.yml` as the only source of merge authority, require reading it from the target branch as fetched from the remote rather than the PR head, and state that the project instructions and instance flags record an expected delegation without granting one.
+`WORKFLOW.md`, `STATE-CONTRACT.md` and `agents/aegis.md` now name `.agentflow.yml` as the only source of merge authority, require reading it from the target branch as fetched from the remote rather than the PR head, and state that the project instructions and instance flags record an expected delegation without granting one.
 
 ## 3. The orchestrator has no permitted refused-merge probe
 
