@@ -603,6 +603,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [go-coding-style](rules/go-coding-style.md)
 - [how-to-use-adrs](rules/how-to-use-adrs.md)
 - [idiomatic-beats-clever](rules/idiomatic-beats-clever.md)
+- [inter-agent-collaboration](rules/inter-agent-collaboration.md)
 - [javascript-coding-style](rules/javascript-coding-style.md)
 - [maintaining-state](rules/maintaining-state.md)
 - [memory-updates](rules/memory-updates.md)
