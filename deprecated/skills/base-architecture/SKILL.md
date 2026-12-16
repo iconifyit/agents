@@ -9,6 +9,10 @@ description: >
   docs/INDEX.md, GAP-ANALYSIS.md) and fills the one gap they don't cover: the http/ Fastify layer.
 ---
 
+# [DEPRECATED]
+
+Retired: this skill describes resources specific to one project and is no longer part of the global collection. A project that needs it keeps its own copy under its `.agents/` tree.
+
 # base/ Architecture — Orientation & Index
 
 > **⚠️ PATHS UPDATED 2026-07-02 (ADR-007 reorg):** the repo now lives at **`vectopus-code/v2/base/`**, beside

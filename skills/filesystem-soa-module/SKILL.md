@@ -16,7 +16,6 @@ This skill creates filesystem-backed SOA modules following the project's SOA mod
 conventions. Modules live in `src/modules/`. Each module is self-contained and composes capabilities
 from `src/common/`.
 
-The companion skill [`soa-module`](../soa-module/SKILL.md) covers the DB-backed pattern (Objection.js + Postgres).
 This skill covers the **filesystem pattern** — no DB, in-memory entities, file / HTTP /
 cloud-storage I/O via mixins.
 
@@ -24,7 +23,6 @@ cloud-storage I/O via mixins.
 
 | Concern lives in...        | Use                       |
 |----------------------------|---------------------------|
-| Postgres / Objection.js    | [soa-module](../soa-module/SKILL.md) |
 | Filesystem, HTTP, S3, etc. | This skill                |
 | Pure in-memory (no I/O)    | This skill (Entity + Service only) |
 
@@ -593,4 +591,3 @@ Before considering the module complete:
 
 - Existing entity following a similar pattern (pre-mixin, retained as-is for now):
   `src/entities/JobListingEntity.js`
-- Companion skill for DB-backed modules: [soa-module](../soa-module/SKILL.md)
