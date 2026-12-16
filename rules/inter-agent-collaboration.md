@@ -15,7 +15,7 @@ Route findings, defects, inconsistencies, and faulty assumptions to the agent wh
 - The validator communicates findings, evidence, and applicable constraints.
 - The creator evaluates the findings and determines the resolution within its authority. It may challenge a finding with evidence rather than accept it uncritically.
 - The validator independently evaluates the response or revised artifact. Neither party may waive required validation.
-- Continue until convergence or the applicable contractual review limit or escalation condition is reached. Preserve existing direct collaboration mechanisms, including Knuth's direct engagement of Floyd.
+- Continue until convergence or the applicable contractual review limit or escalation condition is reached. A specialist cannot receive another specialist's report, so the orchestrator carries every pass of the exchange under the neutrality rules below.
 
 ## Orchestrator neutrality
 
@@ -33,7 +33,7 @@ Resolve issues at the lowest competent and authorized level. The human owner is 
 
 Complexity, uncertainty, disagreement, and ordinary defects alone do not justify escalation. Present the evidence, unresolved question, attributed specialist positions, and why owner authority is needed. Do not introduce an unauthorized conclusion. Existing review limits and reserved authority remain binding.
 
-When an agent escalates a question to the owner, it must stop and wait for a response and not continue execution of the affected work until the owner provides guidance or resolution. The agent must also record the escalation, including the evidence, unresolved question, attributed specialist positions, and the reason owner authority is required, to ensure transparency and traceability. The orchestrator will also create a transcript of the escalation for auditing and review purposes in the current ADR folder in a subfolder named 'transcripts'. Example: docs/ADR/ADR-001-some-task/transcripts/question-001.md
+When an agent escalates a question to the owner, it must stop and wait for a response and not continue execution of the affected work until the owner provides guidance or resolution. The agent must also record the escalation, including the evidence, unresolved question, attributed specialist positions, and the reason owner authority is required, to ensure transparency and traceability. The orchestrator will also create a transcript of the escalation for auditing and review purposes in the current ADR folder in a subfolder named 'transcripts'. Example: docs/adr/ADR-001-some-task/transcripts/question-001.md
 
 ```markdown
 # Example escalation transcript
