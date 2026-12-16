@@ -4,8 +4,9 @@ This is a pointer document that always reflects the **current accepted version**
 
 ## Current version
 
-[ADR-005-shared-agentflow-state-store-0.0.1.md](./ADR-005-shared-agentflow-state-store-0.0.1.md) — Proposed, awaiting owner review
+[ADR-005-shared-agentflow-state-store-0.0.2.md](./ADR-005-shared-agentflow-state-store-0.0.2.md) — Proposed, awaiting owner review
 
 ## Version history
 
-- **0.0.1** (2026-12-16) — Proposed. One state store per designated clone, shared by every instance and worktree. The instance becomes a field on each work item and event rather than a directory in the path, so cross-instance disagreement is structurally impossible instead of a condition to detect and repair.
+- **0.0.2** (2026-12-16) — Proposed. Narrows the lock to the registry, since the measured append corruption came from the shell rather than from append mode. Adds the wrapper command as the single write path for both writers, projections as the answer to single-instance views, replay as the answer to consolidation, and records lock sharding by repository and target as the deferred scaling path.
+- **0.0.1** (2026-12-16) — [DEPRECATED], superseded by 0.0.2. Proposed. One state store per designated clone, shared by every instance and worktree, with the instance as a field on each work item and event rather than a directory in the path.

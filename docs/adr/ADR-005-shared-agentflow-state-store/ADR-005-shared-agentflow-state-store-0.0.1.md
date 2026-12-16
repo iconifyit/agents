@@ -1,3 +1,7 @@
+# [DEPRECATED]
+
+Superseded by [0.0.2](./ADR-005-shared-agentflow-state-store-0.0.2.md).
+
 # ADR-005: One Shared AgentFlow State Store
 
 **Status**: Proposed
