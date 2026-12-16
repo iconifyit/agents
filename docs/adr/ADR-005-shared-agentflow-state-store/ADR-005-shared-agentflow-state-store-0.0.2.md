@@ -1,9 +1,10 @@
 # ADR-005: One Shared AgentFlow State Store
 
-**Status**: Proposed
-**Date**: 2026-12-16
-**Deciders**: Scott (owner)
-**Supersedes**: 0.0.1
+- **Status:** Accepted (Scott, 2026-12-16)
+- **Version:** 0.0.2
+- **Author:** Scott Lewis (with Claude as collaborator)
+- **Supersedes:** 0.0.1
+- **Related:** [AgentFlow MVP design](../../../proposed/workflows/agentflow/DESIGN.md), [CR-001 state as a first-class artifact](../../../proposed/workflows/agentflow/CR-001-state-as-first-class.md), [STATE-CONTRACT.md](../../../skills/agentflow/references/STATE-CONTRACT.md)
 
 ## Context
 
