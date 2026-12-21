@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-BIN="sync-agents-dev"
+BIN="sync-agents"
 MIN_VERSION="0.3.7"
 
 die() { printf '\nsync-agents.sh: %s\n\n' "$1" >&2; exit 1; }
