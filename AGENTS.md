@@ -596,6 +596,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [database](rules/database.md)
 - [design-standards](rules/design-standards.md)
 - [destructive-actions](rules/destructive-actions.md)
+- [distinguish-deliberation-from-direction](rules/distinguish-deliberation-from-direction.md)
 - [documentation](rules/documentation.md)
 - [explanations](rules/explanations.md)
 - [garbage-collection](rules/garbage-collection.md)
@@ -605,6 +606,7 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [idiomatic-beats-clever](rules/idiomatic-beats-clever.md)
 - [inter-agent-collaboration](rules/inter-agent-collaboration.md)
 - [javascript-coding-style](rules/javascript-coding-style.md)
+- [label-containers](rules/label-containers.md)
 - [maintaining-state](rules/maintaining-state.md)
 - [memory-updates](rules/memory-updates.md)
 - [naming](rules/naming.md)
@@ -641,7 +643,6 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [api-endpoint-testing](skills/api-endpoint-testing/SKILL.md)
 - [archie](skills/archie/SKILL.md) — Review a change for architectural conformance against the adopted design and task intent.
 - [architectural-decomposition](skills/architectural-decomposition/SKILL.md)
-- [base-architecture](skills/base-architecture/SKILL.md)
 - [bones](skills/bones/SKILL.md) — Investigate one unit of work that went wrong and record every failure in it, with its causes.
 - [capture-idea](skills/capture-idea/SKILL.md) — Capture any idea Scott has — product, platform, marketing, automation, business — to the central ideas inbox at v1/docs/ideas/inbox.md,…
 - [copilot-reviews](skills/copilot-reviews/SKILL.md)
@@ -673,7 +674,6 @@ The goal is not to explain everything. The goal is to communicate exactly what m
 - [remy](skills/remy/SKILL.md) — Turn one established cause and the failures it produced into a plan of corrective action.
 - [repo-version](skills/repo-version/SKILL.md) — Maintain and verify repository versions using Semantic Versioning. Use when preparing, updating, reviewing, or completing a release PR;…
 - [session-state-handoff](skills/session-state-handoff/SKILL.md)
-- [soa-module](skills/soa-module/SKILL.md)
 - [stripe-best-practices](skills/stripe-best-practices/SKILL.md)
 - [telos](skills/telos/SKILL.md) — Elicit, analyze, and specify business requirements, and identify gaps between intended and implemented system behavior.
 - [tess](skills/tess/SKILL.md) — Synchronize diagrams and descriptive design documentation with the adopted architecture and the integrated change.
