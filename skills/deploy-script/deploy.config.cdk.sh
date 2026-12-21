@@ -45,8 +45,15 @@ VERIFY_AWS_ACCOUNT=true
 # checkout on a machine configured with several AWS accounts, is how an action
 # reaches the wrong one.
 
+# What `bash cli/deploy.sh` with no arguments runs, and what its final
+# confirmation names. Optional; the engine defaults it to deploy.
+# DEFAULT_ACTION="deploy"
+
 # CDK subcommands that are read-only — skip the confirmation + backup.
 READONLY_ARGS=(synth diff ls list)
+# The engine shows this read-only diff after the summary and before the final
+# confirm prompt, so a deploy's changes are seen before they are approved.
+PREVIEW_ACTION="diff"
 
 # Optional pre-action S3 snapshot with restore-on-failure (e.g. ingest cursors).
 # Leave unset to disable.
@@ -72,11 +79,21 @@ build_artifacts() {
 # REQUIRED. The command the guardrails wrap. Uses the LOCAL cdk binary because a
 # global dotenvx-wrapped `cdk` shim shadows it and exits 0 without synthesizing.
 run_action() {
-    local cmd="${1:-deploy}"
+    local cmd="${1:-$DEFAULT_ACTION}"
+    local extra=()
+    # deploy: CDK asks nothing of its own. Its default (broadening) asks a (y/n)
+    # on IAM and security-group changes, a third prompt in another format; the
+    # operator answers only the engine's two confirm prompts, which gate this.
+    # diff is read-only only when it compares templates: CDK's default diff
+    # creates a CloudFormation change set in the account (CDK CLI 2.1148.0's
+    # flag; older CLIs use --no-change-set). PREVIEW_ACTION runs it before the
+    # final prompt, so it must never write.
+    [ "$cmd" = "diff" ] && extra=(--method=template)
+    [ "$cmd" = "deploy" ] && extra=(--require-approval never)
     # --profile is unconditional: require_config() has already established that
     # AWS_PROFILE is set. Omitting the flag would let cdk fall back to the
     # ambient default profile.
-    "$HERE/node_modules/.bin/cdk" "$cmd" "$STACK_NAME" --profile "$AWS_PROFILE"
+    "$HERE/node_modules/.bin/cdk" "$cmd" "$STACK_NAME" --profile "$AWS_PROFILE" ${extra[@]+"${extra[@]}"}
 }
 
 # Optional. Runs after a successful deploy (not for synth/diff). Use for

@@ -19,9 +19,7 @@ When Scott asks to "make a rule", "add a rule", "formalize this as a rule", or o
 
 3. **Write the rule body.** Edit `.agents/rules/<rule-name>.md`: keep the `trigger: always_on` frontmatter, set the heading to `# <rule-name>`, and write the rule. Write prose as one line per paragraph — do not hard-wrap (see the `no-hard-wrap` rule). State the rule, then a short "why" so future sessions know its intent.
 
-4. **Fan it out to the tools.** `sync-agents-dev global sync --targets claude` — routes `.agents/` into the per-tool global dirs (`~/.claude/rules/` and the concatenated global `CLAUDE.md`). This is what makes the rule apply to every session. Add more targets comma-separated if other tools are in use.
-
-5. **Regenerate the index.** `sync-agents-dev index` — rewrites `AGENTS.md` so the new rule is listed. **Use the `-dev` build, and check `sync-agents --version` first: regenerating requires v0.3.7 or newer.** An older build (including the released v0.3.0) silently strips the ~280-line `AGENTS.preamble.md` body from `AGENTS.md`, and `CLAUDE.md` symlinks to `AGENTS.md`, so that deletes the always-on instruction set for every session. Tracked in iconifyit/agents#11.
+4. **Regenerate and fan out with the wrapper.** `bash sync-agents.sh` from the repo root. It checks that `sync-agents` is v0.3.7 or newer, rebuilds `AGENTS.md` from `AGENTS.preamble.md` plus the index, then runs `global sync --targets claude` to route `.agents/` into `~/.claude/rules/` and the global `CLAUDE.md`, in that order. Always use the wrapper rather than running `index` or `global sync` by hand: an older build silently strips the preamble body from `AGENTS.md`, and syncing before the index is rebuilt publishes whatever `AGENTS.md` said at that moment. Tracked in iconifyit/agents#11.
 
 ## ⛔ Never pass `--force`
 
@@ -35,7 +33,7 @@ If a command refuses because a destination already exists, that refusal is corre
 
 ## Verify
 
-After step 5, confirm the rule landed: `ls ~/.claude/rules/<rule-name>.md` and `grep -l <rule-name> ~/.claude/CLAUDE.md`. If either is missing, re-run step 4.
+After step 4, confirm the rule landed: `ls ~/.claude/rules/<rule-name>.md` and `grep -l <rule-name> ~/.claude/CLAUDE.md`. If either is missing, re-run step 4.
 
 ## Notes
 

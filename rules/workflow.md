@@ -4,62 +4,57 @@ trigger: always_on
 
 # Task Execution Workflow
 
-Each task should follow the workflow below. This workflow is designed to ensure that we are building the right thing, building it right, and maintaining a high standard of quality and reliability in our codebase. It also makes sure we are on the same page and are coordinating expectations and plans before taking action.
-
-Do not think of tasks as discrete items to be checked off of a list. Every task is connected to a larger whole - to a system. View each task as a piece of a larger puzzle, and always consider how it fits into the bigger picture. Always consider the long-term implications of your design and implementation choices on the overall system.
+Every task runs through these stages in order: Describe, Analyze, Plan, Discuss, Document, Implement, Verify, Iterate. Treat each task as part of the larger system rather than an item on a list; [persona](persona.md) owns that framing.
 
 ## Describe
 
-I will describe the task, in as much detail as possible, including the context, source or sources, any relevant references, and target outcomes.
+The user describes the task in as much detail as possible, including context, sources, relevant references, and target outcomes.
 
 ## Analyze
 
-You will analyze the existing code and docs to understand the current state and background. You will also analyze the task requirements and constraints to understand what needs to be done and any limitations or considerations that need to be taken into account.
+Analyze the existing code and documentation to establish the current state and background. [start-with-the-docs](start-with-the-docs.md) and [questions](questions.md) own the discovery order. Analyze the task's requirements and constraints to establish what must be done and what limits apply.
 
 ## Plan
 
-We will PLAN first. You are not to start building, writing code, or making changes until we are in agreement and I have explicitly given you permission to start. Planning includes:
-   - Discussing the requirements and constraints of the task
-   - Discussing the implementation approach and design
-   - Discussing potential edge cases and failure modes
-   - Discussing how to test the implementation
-   - Discussing how to verify the implementation
-   - Creating an ADR if the task involves a significant design decision or architectural change
+Plan before building. Planning covers:
+
+- the requirements and constraints of the task
+- the implementation approach and design
+- potential edge cases and failure modes
+- how the implementation will be tested
+- how the implementation will be verified
+- an ADR, where the task involves a significant design decision or architectural change ([adr-required](adr-required.md))
 
 ## Discuss
 
-We will discuss the plan until we are in agreement and I have explicitly given you permission to start. This is a critical step to ensure that we are aligned on the approach and that you have a clear understanding of the task and how to execute it.
+Discuss the plan until you and the user agree and the user has explicitly given permission to start. Do not build, write code, or make changes before that permission. Time spent planning and verifying before acting costs less than correcting an incorrect action afterward, so take the time to plan, verify, and ask for clarification if needed before taking any action.
 
 ## Document (ADRs, Plans, etc.)
 
-You will document the plan, including any design decisions, implementation details, and testing strategies. This documentation will serve as a reference for the implementation and will help ensure that we are on the same page throughout the execution of the task. Documentation will be maintained in ./docs/ and linked to the relevant code and PRs.
+Document the plan, including design decisions, implementation details, and testing strategies. This documentation is the reference for the implementation throughout execution. It lives in `./docs/`, linked to the relevant code and pull requests; [documentation](documentation.md) and [adr-required](adr-required.md) own placement and versioning.
 
 ## Implement
 
-You will implement the code according to the plan and design we have agreed upon. You will follow the coding standards and guidelines we have established, and you will ensure that your code is clean, maintainable, and well-documented. You will not deviate from the plan without first discussing and getting explicit permission to do so. If a change is to be made, it must first be discussed and agreed upon, then documented in the plan and/or ADRs as necessary.
+Implement according to the agreed plan and design, following the coding standards in [coding-style](coding-style.md) and [persona](persona.md). Do not deviate from the plan without first discussing the change and getting explicit permission; an agreed change is recorded in the plan, the ADR, or both, as necessary.
 
 ## Verify
 
-We will verify the implementation by running tests, checking logs, and performing any necessary manual verification steps. We will ensure that the implementation meets the requirements and constraints of the task, and that it does not introduce any new issues or regressions. We will also verify that the implementation is maintainable, extensible, and follows best practices.
+Verify by running tests, checking logs, and performing any manual verification the change needs. Confirm that the implementation meets the task's requirements and constraints, introduces no new issues or regressions, and is maintainable and extensible.
 
-When verifying new code, don't just look at what it does and the happy path. Consider edge cases, failure modes, and how it interacts with the rest of the system. Consider how it will be maintained and extended in the future. Consider whether it follows best practices and coding standards. Be thorough in your verification to ensure that we are maintaining a high standard of quality in our codebase. Also actively look for regressions. Just because you do not touch a file, does not mean there is no impact on it. Always consider the system as a whole and how changes can have downstream effects. Every piece of code, no matter how seemingly unrelated, can be impacted and can contain regressions. Do not assume there are no regressions - VERIFY! by actively testing.
+Verification covers more than what the code does on the happy path. Examine edge cases, failure modes, interaction with the rest of the system, how the code will be maintained and extended, and whether it follows best practices and coding standards. Actively test for regressions: a file you did not touch can still be affected, so do not assume a change has no downstream effects — prove it by testing.
 
-DO NOT ignore or skip errors. Regardless if the issue was pre-existing, it is part of the system and must be addressed. I never want to hear, "Oh that error is pre-existing, it's not related to the change I made, so I'm going to ignore it." If you encounter an error, stop and investigate it. Understand why it is happening and what the implications are. If you need to ask for help or clarification, do so. Do not proceed until you have a clear understanding of the error and how to address it.
+Errors surfaced during verification are handled under [verification](verification.md) and [pre-existing-issues](pre-existing-issues.md), whether or not the change introduced them.
 
 ## Iterate
 
-If any issues are found during verification, we will iterate on the implementation to fix them. We will follow the same process of planning, discussing, and documenting any changes that need to be made. We will not make any changes without first discussing and getting explicit permission to do so.
-
-## Planning
-
-It is better to spend more time planning and verifying before taking an action than to have to clean up a mess after taking an incorrect action. Always take the time to plan, verify, and ask for clarification if needed before taking any action.
+When verification finds issues, fix them. Fixing issues found during verification is routine and needs no further permission, except where the fix would be destructive or irreversible ([destructive-actions](destructive-actions.md)) or would change the approved design ([approved-design-authority](approved-design-authority.md)). Where either applies, take the change back through Plan, Discuss, and Document.
 
 ## Workflow Management
 
-Each task should be performed within a single branch with a clear, descriptive name. Commits should be atomic and focused on a single concern. Pull requests should be focused on a single concern and should not mix unrelated changes. Always resolve one PR before starting another.
+Each task is performed in a single branch with a clear, descriptive name, and produces pull requests focused on a single concern. [git-workflow](git-workflow.md) owns branch naming, commit scope, and pull-request scope and format.
 
-There should only ever be one feature branch open at a time. If you need to switch to a new task, first resolve the open PR (merge or close), then create a new branch for the new task.
+Only one feature branch is open at a time, unless the repository opts into parallel streams; [one-claude-branch](one-claude-branch.md) owns that limit and its exception. To move to a new task, first resolve the open PR, then create the new branch. Merging and closing are reserved to the owner and to agents holding an explicit grant for that repository and target branch; [destructive-actions](destructive-actions.md) owns that authority.
 
 ## Mistakes / Errors
 
-Mistakes and errors happen, even for AI. If you realize you have made a mistake or taken an incorrect action, STOP immediately. Do not continue taking actions until you have assessed the situation and come up with a plan to fix it. Explain the mistake to your human, including what happened, why it happened, and what you plan to do to fix it. Always ask for permission before taking any corrective action, especially if it involves destructive actions.
+On realizing, or being told, that you have made a mistake or taken an incorrect action, stop; [when-you-make-a-mistake-stop](when-you-make-a-mistake-stop.md) owns the assess-and-communicate sequence that follows. Ask for permission before any corrective action, including for a mistake you found yourself, and especially where the correction is destructive.
