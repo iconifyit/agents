@@ -17,13 +17,21 @@
 #                        Set it per stack to name the tool (e.g. "CDK Deployment").
 #   REQUIRED_TOOLS       array of CLIs that must be on PATH           (optional)
 #   REQUIRED_VARS        array of env var names that must be set      (optional)
+#   DEFAULT_ACTION       what a run with no arguments does: run_action (optional)
+#                        receives no "$1" and uses it, and the final
+#                        confirmation names it (default "deploy")
 #   READONLY_ARGS        array of read-only commands; a run whose     (optional)
 #                        FIRST argument is one skips the confirmation
 #                        + backup (e.g. synth diff plan)
+#   PREVIEW_ACTION       a READONLY_ARGS command the engine runs on a  (optional)
+#                        mutating run, after the summary and before the
+#                        final prompt, so the change is seen before it is
+#                        approved (e.g. diff). Unset: no preview.
 #   BACKUP_BUCKET        S3 bucket to snapshot pre-action             (optional)
 #   BACKUP_PREFIX        S3 key prefix under that bucket
 #                        (required and non-empty when BACKUP_BUCKET is set)
-#   run_action()         REQUIRED function — the command to wrap. Receives "$@".
+#   run_action()         REQUIRED function — the command to wrap. Receives "$@";
+#                        with no arguments it runs "$DEFAULT_ACTION" ("${1:-$DEFAULT_ACTION}").
 #   build_artifacts()    optional — build steps (zip, layer install, …)
 #   pre_deploy()         optional — runs after confirm, before run_action
 #   post_deploy()        optional — runs after a successful run_action
@@ -66,6 +74,11 @@ title_banner() {
     echo ""
 }
 
+# Trims leading and trailing whitespace in pure bash. NEVER use `xargs` for this:
+# it interprets quotes, so an apostrophe (for example in a .env comment line)
+# fails with "xargs: unterminated quote" before the comment is skipped.
+trim_ws() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
+
 # Robust .env loader — line-by-line, strips quotes, PRESERVES SPACES in values.
 # Never `source`/`set -a` a .env: a value with a space (e.g. /Current Projects)
 # would be parsed as a command and break the run.
@@ -75,9 +88,9 @@ load_env_file() {
     info "Loading env vars from $ENV_FILE"
     local key value
     while IFS='=' read -r key value || [ -n "$key" ]; do
-        key="$(echo "$key" | xargs)"
+        key="$(trim_ws "$key")"
         [[ -z "$key" || "$key" == \#* ]] && continue
-        [[ "$key" == export* ]] && key="$(echo "${key#export }" | xargs)"
+        [[ "$key" == export* ]] && key="$(trim_ws "${key#export }")"
         value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
         export "$key=$value"
     done < "$ENV_FILE"
@@ -113,7 +126,14 @@ kREQUIRED_CONFIG_VARS=(AWS_PROFILE EXPECTED_AWS_ACCOUNT VERIFY_AWS_ACCOUNT STACK
 #
 # AWS_PROFILE is deliberately NOT owned here — it is per-machine and belongs in
 # .env. What must not move is the pin itself.
-kCONFIG_OWNED_VARS=(EXPECTED_AWS_ACCOUNT VERIFY_AWS_ACCOUNT STACK_NAME)
+#
+# DEFAULT_ACTION is owned too: the read-only decision is made from the config's
+# value before .env is read, so a .env value would let a bare run take the
+# read-only path (no confirmations) and then run something else.
+#
+# PREVIEW_ACTION is owned for the same reason: a .env value could switch the
+# preview off, or point it at something else.
+kCONFIG_OWNED_VARS=(EXPECTED_AWS_ACCOUNT VERIFY_AWS_ACCOUNT STACK_NAME DEFAULT_ACTION PREVIEW_ACTION)
 
 # Captured before load_env_file as NAME=value strings; bash 3.2 (the macOS
 # default) has no associative arrays.
@@ -136,7 +156,7 @@ assert_config_authority() {
         current="${!var:-}"
         [ "$current" = "$declared" ] && continue
         if [ -z "$declared" ]; then
-            error "$var is set in .env but not declared in cli/deploy.config.sh. It pins the target AWS account, so it must come from the tracked config — declare it there and remove it from .env."
+            error "$var is set in .env but not declared in cli/deploy.config.sh. The tracked config owns it — declare it there and remove it from .env."
         fi
         error "$var is '$current' in .env but '$declared' in cli/deploy.config.sh. The tracked config owns this value — remove it from .env."
     done
@@ -199,12 +219,46 @@ verify_account() {
     [ "$ACCOUNT_ID" = "$EXPECTED_AWS_ACCOUNT" ] \
         || error "Profile '$AWS_PROFILE' resolves to account $ACCOUNT_ID, not the expected $EXPECTED_AWS_ACCOUNT. Aborting."
     [ "$1" = "confirm" ] || { info "AWS account verified."; return 0; }
-    read -rp "Is this the correct AWS account? (y/n) " REPLY
-    [[ $REPLY =~ ^[Yy]$ ]] || error "Deployment cancelled. Please set the correct AWS profile."
+    # Every owner prompt takes the one word "confirm"; any other answer, or end of
+    # input, cancels. One input format for every prompt, so a reflexive "y" never
+    # carries the operator through.
+    read -rp "Is this the correct AWS account? Type confirm to continue, anything else cancels: " REPLY || REPLY=""
+    [ "$REPLY" = "confirm" ] || error "Deployment cancelled. Please set the correct AWS profile."
     info "AWS account confirmed."
 }
 
+# The preview must be a read-only command, so it can never be a write itself.
+# Checked on every run, before any command, so a config mistake surfaces at once.
+validate_preview_action() {
+    [ -n "${PREVIEW_ACTION:-}" ] || return 0
+    local r
+    for r in "${READONLY_ARGS[@]:-}"; do
+        [ -n "$r" ] && [ "$PREVIEW_ACTION" = "$r" ] && return 0
+    done
+    error "PREVIEW_ACTION '$PREVIEW_ACTION' is not one of READONLY_ARGS (${READONLY_ARGS[*]:-none}) in cli/deploy.config.sh. The preview must be read-only."
+}
+
+# Runs PREVIEW_ACTION (when declared) so the operator sees the change before the
+# final prompt. Only its exit status decides: a failed preview stops the run,
+# because a change that could not be shown cannot be approved; empty output is
+# shown like any other. Its text is never parsed — wording differs by tool and
+# version, and guessing "nothing changed" from it could skip a real deploy.
+show_preview() {
+    [ -n "${PREVIEW_ACTION:-}" ] || return 0
+    section "PREVIEW (read-only): $PREVIEW_ACTION"
+    if ! run_action "$PREVIEW_ACTION"; then
+        error "The preview ($PREVIEW_ACTION) failed; nothing was deployed."
+    fi
+    echo ""
+    hr
+    echo ""
+}
+
 # Final go/no-go (skipped in read-only mode, see main()).
+# Names the effective action on every invocation: the arguments when given,
+# otherwise DEFAULT_ACTION, which is what run_action runs then. Printing only the
+# arguments asked the operator to approve a blank action on the bare
+# `bash cli/deploy.sh`.
 confirm_action() {
     local branch sha msg
     branch=$(git -C "$HERE" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
@@ -216,13 +270,17 @@ confirm_action() {
     echo "  AWS Account:  ${ACCOUNT_ID:-n/a} (${ACCOUNT_ALIAS:-n/a})"
     echo "  Region:       ${AWS_REGION:-us-east-1}"
     echo "  Stack:        ${STACK_NAME:-n/a}"
+    echo "  Action:       ${*:-$DEFAULT_ACTION}"
     echo "  Branch:       $branch"
     echo "  Commit:       $sha — $msg"
     echo ""
     hr
     echo ""
-    read -rp "Proceed with deployment? (y/n) " REPLY
-    [[ $REPLY =~ ^[Yy]$ ]] || { info "Deployment cancelled."; exit 0; }
+    show_preview
+    read -rp "Proceed with deployment? Type confirm to deploy, anything else cancels: " REPLY || REPLY=""
+    # Non-zero: a declined deploy did not happen, and a caller (a script, CI, `&&`)
+    # must not read it as a successful one.
+    [ "$REPLY" = "confirm" ] || error "Deployment cancelled at the final confirmation; nothing was run."
 }
 
 # Optional generic S3 backup + restore-on-failure trap (only if BACKUP_BUCKET set).
@@ -302,8 +360,11 @@ main() {
     # argument let `deploy.sh deploy synth` take the read-only path, skipping
     # both confirmations, while run_action still deployed.
     local readonly_mode=false r
+    # The effective command: the first argument, or DEFAULT_ACTION, which
+    # run_action runs when given none.
+    DEFAULT_ACTION="${DEFAULT_ACTION:-deploy}"
     for r in "${READONLY_ARGS[@]:-}"; do
-        [ -n "$r" ] && [ "${1:-}" = "$r" ] && readonly_mode=true
+        [ -n "$r" ] && [ "${1:-$DEFAULT_ACTION}" = "$r" ] && readonly_mode=true
     done
 
     title_banner
@@ -311,6 +372,7 @@ main() {
     snapshot_config_vars
     load_env_file
     assert_config_authority
+    validate_preview_action
     check_tools
     # Before build_artifacts and before either path: nothing runs, and no AWS
     # call is made, until the target account and profile are explicitly set.
@@ -324,7 +386,7 @@ main() {
         verify_account confirm
     fi
     if [ "$readonly_mode" != "true" ]; then
-        confirm_action
+        confirm_action "$@"
         backup_state
         if type pre_deploy >/dev/null 2>&1; then pre_deploy; fi
     fi

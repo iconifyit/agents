@@ -10,8 +10,8 @@
 #
 # Runs the real deploy.sh + deploy-lib.sh in a scratch repo with a stub `aws`
 # on PATH and a config whose run_action only records its arguments. Prompts are
-# answered "n" (or as a case specifies), so a mutating run must stop before
-# run_action.
+# answered "n" (or as a case specifies; only "confirm" continues), so a mutating
+# run must stop before run_action.
 #
 # Usage:
 #   bash skills/deploy-script/tests/readonly-mode.test.sh [path/to/deploy-lib.sh]
@@ -109,12 +109,31 @@ expect_run "a trailing diff does not skip confirmation"           "" true  deplo
 
 # Confirming the account still leads to the final go/no-go: declining it stops
 # before the action.
-result="$(ANSWERS='y\nn' run_deploy deploy synth)"
+result="$(ANSWERS='confirm\nn' run_deploy deploy synth)"
 if [ "$(cut -d'|' -f2 <<< "$result")" = "" ] && [ "${result##*|}" = "true" ]; then
     echo "ok   - after the account is confirmed, the final go/no-go is still asked"
 else
     echo "FAIL - after the account is confirmed, the final go/no-go is still asked"
     echo "       result: $result (expected no run_action call and the summary shown)"
+    failures=$((failures + 1))
+fi
+
+# Each prompt takes only the word confirm: confirm twice runs the action once;
+# y twice, the answer the old (y/n) prompts took, runs nothing.
+result="$(ANSWERS='confirm\nconfirm' run_deploy deploy)"
+if [ "$(cut -d'|' -f2 <<< "$result")" = "deploy" ] && [ "${result%%|*}" = "0" ]; then
+    echo "ok   - confirm at both prompts runs the action"
+else
+    echo "FAIL - confirm at both prompts runs the action"
+    echo "       result: $result (expected exit 0 and one run_action call: deploy)"
+    failures=$((failures + 1))
+fi
+result="$(ANSWERS='y\ny' run_deploy deploy)"
+if [ "$(cut -d'|' -f2 <<< "$result")" = "" ] && [ "${result%%|*}" != "0" ]; then
+    echo "ok   - y at both prompts runs nothing and exits non-zero"
+else
+    echo "FAIL - y at both prompts runs nothing and exits non-zero"
+    echo "       result: $result (expected a non-zero exit and no run_action call)"
     failures=$((failures + 1))
 fi
 

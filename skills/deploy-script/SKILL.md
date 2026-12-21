@@ -61,9 +61,11 @@ Claude authors the files; the human runs them (see the **never-deploy** rule).
 | `VERIFY_AWS_ACCOUNT` | `true`/`false` **(required)** | run the account-confirm prompt. Must be an exact boolean — any other value aborts. `false` skips the account comparison but **not** the `AWS_PROFILE` requirement |
 | `REQUIRED_TOOLS` | array | CLIs that must be on PATH (dependency check) |
 | `REQUIRED_VARS` | array | additional env var names that must be non-empty |
-| `READONLY_ARGS` | array | commands that are read-only (e.g. `synth diff plan`). A run is read-only — no confirmation, no backup — only when the **first** argument is one of them |
+| `DEFAULT_ACTION` | string | what a run with no arguments does (default `deploy`). `run_action` uses it as `${1:-$DEFAULT_ACTION}`, and the final confirmation names it. Owned by the config: a different value in `.env` aborts, because the read-only decision is made from the config's value |
+| `READONLY_ARGS` | array | commands that are read-only (e.g. `synth diff plan`). A run is read-only — no confirmation, no backup — only when the **first** argument (or `DEFAULT_ACTION`, when there is none) is one of them |
 | `BACKUP_BUCKET` / `BACKUP_PREFIX` | string | optional pre-action S3 snapshot + restore-on-failure |
-| `run_action()` | **function (required)** | the command the guardrails wrap; receives `"$@"` |
+| `PREVIEW_ACTION` | string | a `READONLY_ARGS` command (e.g. `diff`) the engine runs on a mutating run, under "PREVIEW (read-only)", after the deployment summary and before the final `confirm` prompt, so the change is seen before it is approved. A non-zero exit stops the run before the prompt; empty output is shown and the prompt still asked (the engine never parses it). Owned by the config: a `.env` value aborts; a value outside `READONLY_ARGS` aborts. Unset: no preview. The CDK preset sets `diff`. Being in `READONLY_ARGS` only skips the prompts; it does not stop the action writing to AWS, so the action itself must be read-only: CDK's default `diff` creates a change set, and the preset's `diff` passes `--method=template` |
+| `run_action()` | **function (required)** | the command the guardrails wrap; receives `"$@"`, and runs `$DEFAULT_ACTION` when given none |
 | `build_artifacts()` | function (optional) | build steps (zip, layer install) — runs every command |
 | `pre_deploy()` / `post_deploy()` | function (optional) | run around a non-read-only `run_action` |
 
@@ -81,7 +83,7 @@ main "$@":
   build_artifacts        (if defined)
   verify_account                               # guardrail: account match + confirm (unless VERIFY_AWS_ACCOUNT=false)
   if not read-only:
-      confirm_action                           # guardrail: final go/no-go
+      confirm_action "$@"                      # guardrail: final go/no-go, naming the action
       backup_state       (if BACKUP_BUCKET)    # snapshot + restore-on-failure trap
       pre_deploy         (if defined)
   run_action "$@"                              # the wrapped action
@@ -104,12 +106,14 @@ main "$@":
 2. **AWS account verification** before any deploy — `aws sts get-caller-identity
    --profile "$AWS_PROFILE"`, compare the resolved account against
    `EXPECTED_AWS_ACCOUNT` and abort on a mismatch, then print Profile / Account /
-   Expected / Alias / Region and prompt `correct account? (y/n)`, aborting on
-   anything but yes. The machine check comes first: a prompt alone is answered
+   Expected / Alias / Region and prompt `Is this the correct AWS account? Type confirm to continue, anything else cancels:`, continuing only when
+   the operator types `confirm`; any other answer, or end of input, aborts. The machine check comes first: a prompt alone is answered
    from memory, late in a session. (`VERIFY_AWS_ACCOUNT=false` only for genuinely
    non-AWS actions; it never relaxes the `AWS_PROFILE` requirement.)
-3. **Final confirmation** — print the summary, prompt `Proceed? (y/n)`. Skipped
-   only in read-only mode.
+3. **Final confirmation** — print the summary, which names the action (the
+   arguments, or `DEFAULT_ACTION` when there are none), prompt `Proceed with deployment? Type confirm to deploy, anything else cancels:`, again continuing only on `confirm`.
+   Declining exits non-zero, so a caller never reads a cancelled deploy as a
+   successful one. Skipped only in read-only mode.
 4. **Required-var validation** — collect and report ALL missing config and
    `REQUIRED_VARS` names in one message, before touching the action.
 5. **Tool/dependency check** — every `REQUIRED_TOOLS` entry must be on PATH.
@@ -129,15 +133,20 @@ main "$@":
 ## The robust `.env` loader (in the engine — do not reinvent per stack)
 
 ```bash
+# Trims leading and trailing whitespace in pure bash. NEVER use `xargs` for this:
+# it interprets quotes, so an apostrophe (for example in a .env comment line)
+# fails with "xargs: unterminated quote" before the comment is skipped.
+trim_ws() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
+
 load_env_file() {
     local ENV_FILE="${1:-$HERE/.env}"
     [ -f "$ENV_FILE" ] || { warn "Env file $ENV_FILE not found. Skipping."; return 0; }
     info "Loading env vars from $ENV_FILE"
     local key value
     while IFS='=' read -r key value || [ -n "$key" ]; do
-        key="$(echo "$key" | xargs)"
+        key="$(trim_ws "$key")"
         [[ -z "$key" || "$key" == \#* ]] && continue
-        [[ "$key" == export* ]] && key="$(echo "${key#export }" | xargs)"
+        [[ "$key" == export* ]] && key="$(trim_ws "${key#export }")"
         value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
         export "$key=$value"
     done < "$ENV_FILE"
@@ -149,12 +158,19 @@ load_env_file() {
 The bundled preset wires the engine for a CDK stack: `REQUIRED_TOOLS=(aws node
 npm)` (cdk is invoked via the local binary, not PATH), `READONLY_ARGS=(synth diff
 ls list)`, a `build_artifacts()` that `npm install`s any `LAYER_DIRS`, and a
-`run_action()` that runs the **local** cdk binary:
+`run_action()` that runs the **local** cdk binary. `deploy` passes
+`--require-approval never`: CDK's default asks its own `(y/n)` on IAM and
+security-group changes, a third prompt in another format, and the engine's two
+`confirm` prompts already gate every deploy. `diff` passes `--method=template`, so it compares
+templates and never creates a change set (CDK's default does).
 
 ```bash
 run_action() {
-    local cmd="${1:-deploy}"
-    "$HERE/node_modules/.bin/cdk" "$cmd" "$STACK_NAME" --profile "$AWS_PROFILE"
+    local cmd="${1:-$DEFAULT_ACTION}"
+    local extra=()
+    [ "$cmd" = "diff" ] && extra=(--method=template)
+    [ "$cmd" = "deploy" ] && extra=(--require-approval never)
+    "$HERE/node_modules/.bin/cdk" "$cmd" "$STACK_NAME" --profile "$AWS_PROFILE" ${extra[@]+"${extra[@]}"}
 }
 ```
 
