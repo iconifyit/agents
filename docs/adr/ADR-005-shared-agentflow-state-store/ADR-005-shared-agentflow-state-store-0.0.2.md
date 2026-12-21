@@ -1,6 +1,10 @@
+# [DEPRECATED]
+
+Superseded by [0.0.3](./ADR-005-shared-agentflow-state-store-0.0.3.md), which revises the lock span.
+
 # ADR-005: One Shared AgentFlow State Store
 
-- **Status:** Accepted (Scott, 2026-12-16)
+- **Status:** Superseded by 0.0.3
 - **Version:** 0.0.2
 - **Author:** Scott Lewis (with Claude as collaborator)
 - **Supersedes:** 0.0.1
